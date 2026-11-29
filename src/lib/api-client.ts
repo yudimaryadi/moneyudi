@@ -151,7 +151,8 @@ class ApiClient {
     items: {
       amount: number; type: 'expense' | 'income'; categoryId: string;
       title: string; description: string; date: string;
-      details: { name: string; qty: number; price: number }[];
+      details: { name: string; qty: number; price: number; discount?: number }[];
+      suggestedCategory?: { name: string; icon: string };
     }[];
   }> {
     return this.request('/ai/parse', { method: 'POST', body: JSON.stringify(data) });
@@ -159,6 +160,13 @@ class ApiClient {
 
   async insightAi(summary: object): Promise<{ summary: string; tips: string[] }> {
     return this.request('/ai/insight', { method: 'POST', body: JSON.stringify(summary) });
+  }
+
+  async vocabAi(data: { avoid: string[]; topics: string[] }): Promise<{
+    word: string; partOfSpeech: string; phonetic: string; meaningId: string; meaningEn: string;
+    examples: { en: string; id: string }[]; tip: string;
+  }> {
+    return this.request('/ai/vocab', { method: 'POST', body: JSON.stringify(data) });
   }
 
   // User Settings

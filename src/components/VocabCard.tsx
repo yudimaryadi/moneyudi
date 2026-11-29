@@ -1,228 +1,322 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { apiClient } from '../lib/api-client'
 
-type VocabState = {
-  word: string
-  meaningId: string
-  meaningEn: string
-  example: string
-  phonetic?: string
-  updatedAt: string
+// ---------- data + spaced repetition (Leitner) ----------
+type Vocab = Awaited<ReturnType<typeof apiClient.vocabAi>>
+export type Card = Vocab & { box: number; due: string; added: string }
+export type Store = { todayDate?: string; todayWord?: string; deck: Card[]; streak: { last: string; count: number } }
+
+const KEY = 'moneyudi_vocab_v2'
+// Days until next review after a correct answer, by the box the card moves into
+export const INTERVALS = [0, 1, 3, 7, 14, 30]
+export const MASTERED_BOX = 5
+
+export const ymdLocal = (d = new Date()) => d.toLocaleDateString('sv-SE')
+export const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T12:00`)
+  d.setDate(d.getDate() + n)
+  return ymdLocal(d)
 }
 
-const ONE_HOUR = 60 * 60 * 1000
-const CACHE_KEY = 'moneyudi_vocab_cache_v1'
+/** Ingat → move up a box and wait longer; Lupa → back to box 1, review tomorrow. */
+export function answer(card: Card, remembered: boolean, today: string): Card {
+  const box = remembered ? Math.min(MASTERED_BOX, card.box + 1) : 1
+  return { ...card, box, due: addDays(today, remembered ? INTERVALS[box] : 1) }
+}
 
-const exampleTemplates = [
-  'I find {word} quite fascinating in many ways.',
-  'The concept of {word} has always intrigued me.',
-  'Nothing beats the feeling of being {word}.',
-  'Her approach was remarkably {word} and effective.',
-  'We witnessed something truly {word} yesterday.',
-  'The {word} nature of this project impressed everyone.',
-  'He spoke with such {word} that moved the audience.',
-  'The garden looked absolutely {word} in spring.',
-  'Their {word} performance earned a standing ovation.',
-  'What makes this place {word} is its rich history.',
-]
+/** A day counts once; consecutive days grow the streak, a gap resets it. */
+export function markActive(streak: Store['streak'], today: string): Store['streak'] {
+  if (streak.last === today) return streak
+  return { last: today, count: streak.last === addDays(today, -1) ? streak.count + 1 : 1 }
+}
 
-// ---- helpers
-const createVariedExample = (word: string, originalExample?: string) => {
-  if (originalExample && !originalExample.toLowerCase().includes('this is a')) {
-    return originalExample
-  }
-  const t = exampleTemplates[Math.floor(Math.random() * exampleTemplates.length)]
-  return t.replace('{word}', word.toLowerCase())
+const load = (): Store => {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null')
+    if (s && Array.isArray(s.deck)) return s
+  } catch {}
+  return { deck: [], streak: { last: '', count: 0 } }
+}
+const save = (s: Store) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s))
+  } catch {}
 }
 
 const speak = (text: string) => {
-  if (!text || !window.speechSynthesis) return
-  
+  if (!text || typeof window === 'undefined' || !window.speechSynthesis) return
   window.speechSynthesis.cancel()
-  
-  setTimeout(() => {
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = 'en-US'
-    u.rate = 0.8
-    u.volume = 1
-    window.speechSynthesis.speak(u)
-  }, 100)
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = 'en-US'
+  u.rate = 0.85
+  window.speechSynthesis.speak(u)
 }
 
-const loadCache = (): VocabState | null => {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY)
-    return raw ? (JSON.parse(raw) as VocabState) : null
-  } catch {
-    return null
-  }
+// ---------- small UI bits ----------
+function SpeakBtn({ text, label }: { text: string; label: string }) {
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation()
+        speak(text)
+      }}
+      aria-label={label}
+      className="grid place-items-center w-9 h-9 rounded-lg text-indigo-600 hover:bg-indigo-50 flex-shrink-0"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true">
+        <path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+      </svg>
+    </button>
+  )
 }
 
-const saveCache = (s: VocabState) => {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(s))
-  } catch {}
+function WordHead({ c }: { c: Vocab }) {
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <span className="text-2xl font-bold text-indigo-900 break-all">{c.word}</span>
+      {c.phonetic && <span className="text-sm text-slate-500">{c.phonetic}</span>}
+      <SpeakBtn text={c.word} label={`Dengarkan ${c.word}`} />
+      {c.partOfSpeech && (
+        <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-900">{c.partOfSpeech}</span>
+      )}
+    </div>
+  )
 }
 
-// APIs: random word → definition/example → translate EN→ID
-const fetchRandomWord = async (): Promise<string> => {
-  try {
-    // Gratis, tanpa key
-    const r = await fetch('https://random-word-api.vercel.app/api?words=1', { cache: 'no-store' })
-    const j = await r.json()
-    const w = Array.isArray(j) ? j[0] : ''
-    if (typeof w === 'string' && w.length > 1) return w
-  } catch {}
-  const fallback = ['amazing', 'beautiful', 'creative', 'elegant', 'fantastic', 'incredible', 'wonderful', 'brilliant', 'charming', 'delightful']
-  return fallback[Math.floor(Math.random() * fallback.length)]
-}
-
-const fetchDefinition = async (
-  word: string
-): Promise<{ word: string; defEn: string; phonetic: string; example: string }> => {
-  try {
-    const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`)
-    const j = await r.json()
-    const e = j?.[0]
-    const phon = e?.phonetic || e?.phonetics?.[0]?.text || ''
-    const defs = (e?.meanings || []).flatMap((m: any) => m.definitions || [])
-    const defEn = defs?.[0]?.definition || 'Definition not available'
-    const ex = defs?.find((d: any) => d.example)?.example || defs?.[0]?.example || ''
-    return { word: e?.word || word, defEn, phonetic: phon, example: ex }
-  } catch {
-    return { word, defEn: 'Definition not available', phonetic: '', example: '' }
-  }
-}
-
-const translateToId = async (text: string): Promise<string> => {
-  if (!text) return ''
-  try {
-    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|id`)
-    const j = await r.json()
-    const t = j?.responseData?.translatedText
-    if (typeof t === 'string' && t.trim()) return t
-  } catch {}
-  return text // fallback ke EN jika gagal
+function Meaning({ c }: { c: Vocab }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="font-semibold text-slate-800">{c.meaningId}</p>
+        <p className="text-sm text-slate-500">{c.meaningEn}</p>
+      </div>
+      {c.examples.length > 0 && (
+        <ul className="space-y-2">
+          {c.examples.map((e, i) => (
+            <li key={i} className="flex gap-2 rounded-xl bg-surface/70 p-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-slate-800 italic">"{e.en}"</p>
+                <p className="text-xs text-slate-500 mt-0.5">{e.id}</p>
+              </div>
+              <SpeakBtn text={e.en} label="Dengarkan contoh kalimat" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.tip && <p className="text-xs text-slate-600 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2">💡 {c.tip}</p>}
+    </div>
+  )
 }
 
 // ======================= COMPONENT =======================
-export function VocabCard() {
-  const [state, setState] = useState<VocabState | null>(null)
-  const [loading, setLoading] = useState(true)
+export function VocabCard({ topics = [] }: { topics?: string[] }) {
+  const [store, setStore] = useState<Store | null>(null)
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<'today' | 'review'>('today')
+  const [revealed, setReveal] = useState(false)
+  const [fetching, setFetching] = useState(false)
+  const [error, setError] = useState('')
+  const today = ymdLocal()
 
-  const refresh = async (forceNew = true) => {
-    setLoading(true)
+  const update = (fn: (s: Store) => Store) =>
+    setStore((prev) => {
+      const next = fn(prev || load())
+      save(next)
+      return next
+    })
+
+  // New word once per day (one AI call/day); it joins the deck for review from tomorrow
+  const fetchToday = async () => {
+    setFetching(true)
+    setError('')
     try {
-      const word = forceNew ? await fetchRandomWord() : state?.word || (await fetchRandomWord())
-      const { word: w, defEn, phonetic, example: ex } = await fetchDefinition(word)
-      const example = createVariedExample(w, ex)
-      const meaningId = await translateToId(defEn)
-      const next: VocabState = {
-        word: w,
-        meaningId,
-        meaningEn: defEn,
-        example,
-        phonetic,
-        updatedAt: new Date().toISOString(),
-      }
-      setState(next)
-      saveCache(next)
+      const cur = load()
+      const v = await apiClient.vocabAi({ avoid: cur.deck.map((c) => c.word), topics })
+      update((s) => {
+        const deck = s.deck.some((c) => c.word === v.word)
+          ? s.deck
+          : [...s.deck, { ...v, box: 1, due: addDays(today, 1), added: today }]
+        return { ...s, deck, todayDate: today, todayWord: v.word }
+      })
+    } catch (e: any) {
+      setError(e.message || 'Gagal memuat kata hari ini')
     } finally {
-      setLoading(false)
+      setFetching(false)
     }
   }
 
+  const started = useRef(false) // dev StrictMode runs effects twice → would fetch two words
   useEffect(() => {
-    const cached = loadCache()
-    if (cached && Date.now() - new Date(cached.updatedAt).getTime() < ONE_HOUR) {
-      setState(cached)
-      setLoading(false)
-    } else {
-      refresh(true)
+    const s = load()
+    setStore(s)
+    if (s.todayDate !== today && !started.current) {
+      started.current = true
+      fetchToday()
     }
-
-    // auto-refresh: cek tiap menit, jika >1 jam akan refresh
-    const id = setInterval(() => {
-      const cur = loadCache()
-      if (!cur || Date.now() - new Date(cur.updatedAt).getTime() >= ONE_HOUR) {
-        refresh(true)
-      }
-    }, 60 * 1000)
-    return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const minutesLeft = useMemo(() => {
-    if (!state?.updatedAt) return null
-    const diff = ONE_HOUR - (Date.now() - new Date(state.updatedAt).getTime())
-    return Math.max(0, Math.ceil(diff / (60 * 1000)))
-  }, [state?.updatedAt])
+  if (!store) return null
+  const todayCard = store.deck.find((c) => c.word === store.todayWord && store.todayDate === today)
+  const due = store.deck.filter((c) => c.due <= today)
+  const mastered = store.deck.filter((c) => c.box >= MASTERED_BOX).length
+  const current = due[0]
+
+  const respond = (remembered: boolean) => {
+    if (!current) return
+    update((s) => ({
+      ...s,
+      deck: s.deck.map((c) => (c.word === current.word ? answer(c, remembered, today) : c)),
+      streak: markActive(s.streak, today),
+    }))
+    setReveal(false)
+  }
 
   return (
-    <div className="rounded-2xl border border-gray-100 shadow-sm p-4 bg-gradient-to-br from-blue-50 to-indigo-50">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">📚</span>
-          <h3 className="font-medium text-gray-900">English Vocabulary</h3>
-        </div>
-        <button
-          onClick={() => refresh(true)}
-          className="p-2 rounded-lg hover:bg-surface/50 transition-colors"
-          title="Refresh vocabulary"
-          disabled={loading}
-        >
-          {loading ? <span className="text-sm text-gray-500">…</span> : <span className="text-lg">🔄</span>}
-        </button>
-      </div>
-
-      <div className="space-y-3">
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
-            <span className="ml-2 text-gray-600">Memuat vocabulary...</span>
-          </div>
-        ) : state ? (
-          <>
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <div className="text-2xl font-bold text-indigo-900">{state.word}</div>
-                {state.phonetic && <div className="text-sm text-gray-500 italic">{state.phonetic}</div>}
-                <button
-                  onClick={() => speak(state.word)}
-                  className="text-xs rounded border border-gray-200 px-2 py-1 hover:bg-surface/60"
-                  title="Pronounce"
-                >
-                  🔊
-                </button>
-              </div>
-              <div className="text-gray-700 font-medium">
-                <span className="text-gray-600">Arti (ID): </span>
-                {state.meaningId}
-              </div>
-              {state.meaningEn && (
-                <div className="text-gray-500 text-sm mt-1">
-                  <span className="font-medium">Definition (EN): </span>
-                  {state.meaningEn}
-                </div>
-              )}
-            </div>
-
-            <div className="bg-surface/60 rounded-lg p-3">
-              <div className="text-sm text-gray-600 mb-1">Contoh kalimat:</div>
-              <div className="text-gray-800 italic">"{state.example}"</div>
-            </div>
-
-            <div className="text-xs text-gray-500">
-              Terakhir diperbarui: {new Date(state.updatedAt).toLocaleTimeString('id-ID')}
-              {minutesLeft !== null && <> · Auto refresh ~{minutesLeft} mnt</>}
-              <div className="text-[10px] text-gray-400 mt-1">Sumber: DictionaryAPI.dev + MyMemory</div>
-            </div>
-          </>
-        ) : (
-          <div className="text-center py-8 text-gray-500">Gagal memuat vocabulary. Coba refresh.</div>
+    <section aria-labelledby="vocab-title" className="rounded-2xl border border-indigo-100 dark:border-slate-200 bg-gradient-to-br from-blue-50 to-indigo-50">
+      {/* Compact summary row; tap to expand */}
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls="vocab-body"
+        className="w-full flex items-center gap-3 p-4 text-left"
+      >
+        <span className="grid place-items-center w-10 h-10 rounded-xl bg-indigo-600 text-white text-lg flex-shrink-0" aria-hidden="true">
+          📚
+        </span>
+        <span className="flex-1 min-w-0">
+          <span id="vocab-title" className="block text-xs font-medium text-slate-500">English · kata hari ini</span>
+          <span className="block truncate text-slate-800">
+            {todayCard ? (
+              <>
+                <span className="font-semibold">{todayCard.word}</span>
+                <span className="text-slate-500"> — {todayCard.meaningId}</span>
+              </>
+            ) : fetching ? (
+              'Menyiapkan kata…'
+            ) : (
+              'Ketuk untuk belajar'
+            )}
+          </span>
+        </span>
+        {due.length > 0 && (
+          <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white tabular-nums" title="Kartu menunggu diulang">
+            {due.length}
+          </span>
         )}
-      </div>
-    </div>
+        {store.streak.count > 0 && (
+          <span className="text-xs font-semibold text-amber-600 tabular-nums" title="Hari berturut-turut">
+            🔥{store.streak.count}
+          </span>
+        )}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className={`w-5 h-5 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <div id="vocab-body" className="px-4 pb-4">
+          <div role="tablist" aria-label="Mode belajar" className="grid grid-cols-2 gap-1 rounded-xl bg-surface/60 p-1 mb-4">
+            {([
+              ['today', 'Kata hari ini'],
+              ['review', `Hafalan${due.length ? ` (${due.length})` : ''}`],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => {
+                  setView(id)
+                  setReveal(false)
+                }}
+                className={`h-10 rounded-lg text-sm font-semibold transition-colors ${
+                  view === id ? 'bg-surface dark:bg-slate-200 shadow-sm text-indigo-900' : 'text-slate-500'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {view === 'today' &&
+            (todayCard ? (
+              <div className="space-y-3">
+                <WordHead c={todayCard} />
+                <Meaning c={todayCard} />
+                <button
+                  onClick={() => update((s) => ({ ...s, streak: markActive(s.streak, today) }))}
+                  disabled={store.streak.last === today}
+                  className="w-full h-11 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:bg-indigo-100 disabled:text-indigo-900"
+                >
+                  {store.streak.last === today ? '✓ Sudah belajar hari ini' : 'Paham ✓'}
+                </button>
+                <p className="text-[11px] text-slate-500 text-center">Kata ini masuk hafalan dan muncul lagi besok.</p>
+              </div>
+            ) : (
+              <div className="py-6 text-center text-sm text-slate-600 space-y-3">
+                {fetching ? (
+                  <p>Menyiapkan kata hari ini…</p>
+                ) : (
+                  <>
+                    <p>{error || 'Belum ada kata hari ini.'}</p>
+                    <button onClick={fetchToday} className="h-10 px-4 rounded-xl bg-indigo-600 text-white font-semibold">
+                      Coba lagi
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+
+          {view === 'review' &&
+            (current ? (
+              <div className="space-y-4">
+                <div className="flex justify-between text-xs text-slate-500">
+                  <span>{due.length} kartu tersisa hari ini</span>
+                  <span>Kotak {current.box}/{MASTERED_BOX}</span>
+                </div>
+                <div className="rounded-2xl bg-surface p-4 min-h-[9rem]">
+                  <WordHead c={current} />
+                  {revealed ? (
+                    <div className="mt-3">
+                      <Meaning c={current} />
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-sm text-slate-500">Ingat artinya? Coba jawab dalam hati dulu.</p>
+                  )}
+                </div>
+                {revealed ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => respond(false)} className="h-12 rounded-xl border border-red-200 text-red-600 font-semibold hover:bg-red-50">
+                      Lupa
+                    </button>
+                    <button onClick={() => respond(true)} className="h-12 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73]">
+                      Ingat
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={() => setReveal(true)} className="w-full h-12 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">
+                    Lihat arti
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="py-6 text-center space-y-1">
+                <p className="text-2xl" aria-hidden="true">🎉</p>
+                <p className="font-semibold text-slate-800">Tidak ada kartu untuk diulang</p>
+                <p className="text-sm text-slate-500">
+                  {store.deck.length ? 'Kartu berikutnya muncul sesuai jadwal.' : 'Kata harian akan masuk ke sini mulai besok.'}
+                </p>
+              </div>
+            ))}
+
+          <div className="mt-4 flex justify-between text-xs text-slate-500 tabular-nums">
+            <span>{store.deck.length} kata dipelajari</span>
+            <span>{mastered} dikuasai</span>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

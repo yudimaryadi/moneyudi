@@ -146,18 +146,21 @@ export function pick(body: any, keys: string[]): Record<string, string> {
   return out;
 }
 
-export type Detail = { name: string; qty: number; price: number };
+// price = original unit price; discount = total rupiah off for the whole line
+export type Detail = { name: string; qty: number; price: number; discount?: number };
 
 // Validate receipt line items from a client/AI payload → clean array (max 50)
 export function cleanDetails(input: any): Detail[] {
   if (!Array.isArray(input)) return [];
   return input
     .slice(0, 50)
-    .map((d: any) => ({
-      name: String(d?.name || '').trim().slice(0, 80),
-      qty: Math.max(1, Math.round(Number(d?.qty) || 1)),
-      price: Math.max(0, Math.round(Number(d?.price) || 0)),
-    }))
+    .map((d: any) => {
+      const qty = Math.max(1, Math.round(Number(d?.qty) || 1));
+      const price = Math.max(0, Math.round(Number(d?.price) || 0));
+      // Discount can't exceed the line total
+      const discount = Math.min(qty * price, Math.max(0, Math.round(Math.abs(Number(d?.discount)) || 0)));
+      return { name: String(d?.name || '').trim().slice(0, 80), qty, price, ...(discount ? { discount } : {}) };
+    })
     .filter((d) => d.name);
 }
 
