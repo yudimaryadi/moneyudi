@@ -17,7 +17,7 @@
   --emerald-500: 16 185 129; --emerald-600: 5 150 105; --emerald-700: 4 120 87; --emerald-800: 6 95 70;
   --blue-50: 239 246 255; --blue-100: 219 234 254; --blue-200: 191 219 254;
   --blue-500: 59 130 246; --blue-600: 37 99 235; --blue-700: 29 78 216; --blue-800: 30 64 175;
-  --indigo-50: 238 242 255; --indigo-600: 79 70 229; --indigo-900: 49 46 129;
+  --indigo-50: 238 242 255; --indigo-100: 224 231 255; --indigo-600: 79 70 229; --indigo-900: 49 46 129;
 }
 .dark {
   color-scheme: dark; /* native date picker, select, scrollbars */
@@ -33,7 +33,7 @@
   --emerald-600: 52 211 153; --emerald-700: 110 231 183; --emerald-800: 167 243 208;
   --blue-50: 23 37 66; --blue-100: 28 48 86; --blue-200: 37 64 115;
   --blue-700: 147 197 253; --blue-800: 191 219 254;
-  --indigo-50: 30 32 70; --indigo-900: 199 210 254;
+  --indigo-50: 30 32 70; --indigo-100: 49 46 110; --indigo-900: 199 210 254;
 }
 
 @layer base {

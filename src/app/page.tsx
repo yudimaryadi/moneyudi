@@ -871,7 +871,7 @@ function Home({
           } transaksi`}
         />
       </div>
-      <VocabCard />
+      <VocabCard topics={categories.map((c) => c.name)} />
       <Card>
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-medium">Transaksi Terakhir (Hari Ini)</h3>

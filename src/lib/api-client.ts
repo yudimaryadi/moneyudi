@@ -162,6 +162,13 @@ class ApiClient {
     return this.request('/ai/insight', { method: 'POST', body: JSON.stringify(summary) });
   }
 
+  async vocabAi(data: { avoid: string[]; topics: string[] }): Promise<{
+    word: string; partOfSpeech: string; phonetic: string; meaningId: string; meaningEn: string;
+    examples: { en: string; id: string }[]; tip: string;
+  }> {
+    return this.request('/ai/vocab', { method: 'POST', body: JSON.stringify(data) });
+  }
+
   // User Settings
   async getUserSettings() {
     return this.request('/user-settings');

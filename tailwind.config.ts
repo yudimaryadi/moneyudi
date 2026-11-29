@@ -25,7 +25,7 @@ export default {
         green: scale('green', [50, 100, 200, 600, 700, 800]),
         emerald: scale('emerald', [50, 100, 200, 500, 600, 700, 800]),
         blue: scale('blue', [50, 100, 200, 500, 600, 700, 800]),
-        indigo: scale('indigo', [50, 600, 900]),
+        indigo: scale('indigo', [50, 100, 600, 900]),
       },
     },
   },
