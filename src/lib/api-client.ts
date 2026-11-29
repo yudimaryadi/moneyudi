@@ -151,7 +151,8 @@ class ApiClient {
     items: {
       amount: number; type: 'expense' | 'income'; categoryId: string;
       title: string; description: string; date: string;
-      details: { name: string; qty: number; price: number }[];
+      details: { name: string; qty: number; price: number; discount?: number }[];
+      suggestedCategory?: { name: string; icon: string };
     }[];
   }> {
     return this.request('/ai/parse', { method: 'POST', body: JSON.stringify(data) });

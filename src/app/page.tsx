@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { apiClient } from "../lib/api-client";
 import { ToastContainer, showToast } from "../components/Toast";
 import { VocabCard } from "../components/VocabCard";
@@ -22,7 +22,7 @@ type Tx = {
   createdAt?: string;
   details?: string; // JSON of Detail[] (receipt line items)
 };
-type Detail = { name: string; qty: number; price: number };
+type Detail = { name: string; qty: number; price: number; discount?: number }; // discount = rupiah off the whole line
 const parseDetails = (t: Tx): Detail[] => {
   try {
     const d = JSON.parse(t.details || "[]");
@@ -41,6 +41,7 @@ type Budget = {
   category?: Category;
 };
 type UserSettings = { id: string; monthlyCutoffDay: number };
+type CreateCategory = (c: { name: string; icon: string; typeScope: "expense" | "income" | "both" }) => Promise<Category | null>;
 type AiItem = Awaited<ReturnType<typeof apiClient.parseAi>>["items"][number];
 
 const fmt = (n: number) =>
@@ -113,19 +114,9 @@ export default function Page() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      apiClient
-        .getCategories()
-        .then(() => setUser({ id: "current-user" }))
-        .catch(() => {
-          localStorage.removeItem("token");
-          setUser(null);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
+    // Optimistic: show the app (with skeletons) right away; App logs out if the token is rejected.
+    if (localStorage.getItem("token")) setUser({ id: "current-user" });
+    setLoading(false);
   }, []);
 
   if (loading)
@@ -289,12 +280,112 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
   );
 }
 
-function App() {
-  const [tab, setTab] = useState<"home" | "reports" | "budgets" | "settings">(
-    "home",
+function Sk({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-xl bg-slate-200/70 ${className}`} />;
+}
+
+// Shape-matched placeholders per tab
+function TabSkeleton({ tab }: { tab: string }) {
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => (
+      <div key={i} className="flex items-center gap-3 py-3">
+        <Sk className="w-11 h-11 flex-shrink-0" />
+        <div className="flex-1 space-y-2">
+          <Sk className="h-3.5 w-2/3" />
+          <Sk className="h-3 w-1/3" />
+        </div>
+        <Sk className="h-4 w-20" />
+      </div>
+    ));
+  const card = (children: React.ReactNode) => <div className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-6">{children}</div>;
+  return (
+    <div className="py-6 space-y-6" role="status" aria-label="Memuat">
+      {tab === "home" && (
+        <>
+          {card(
+            <>
+              <Sk className="h-5 w-40 mb-3" />
+              <Sk className="h-16 w-full mb-3" />
+              <div className="flex gap-2">
+                <Sk className="h-11 w-24" />
+                <Sk className="h-11 w-24" />
+                <Sk className="h-11 w-24 ml-auto" />
+              </div>
+            </>,
+          )}
+          {card(
+            <>
+              <Sk className="h-5 w-28 mb-4" />
+              <Sk className="h-11 w-full mb-4" />
+              <Sk className="h-12 w-full mb-3" />
+              <Sk className="h-12 w-full" />
+            </>,
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Sk className="h-24" />
+            <Sk className="h-24" />
+          </div>
+        </>
+      )}
+      {tab === "reports" && (
+        <>
+          <div className="flex items-center justify-between">
+            <Sk className="h-11 w-11" />
+            <Sk className="h-4 w-40" />
+            <Sk className="h-11 w-11" />
+          </div>
+          {card(
+            <>
+              <Sk className="h-5 w-48 mb-4" />
+              <Sk className="h-16 w-full mb-5" />
+              <div className="flex flex-col sm:flex-row items-center gap-6">
+                <Sk className="w-44 h-44 !rounded-full flex-shrink-0" />
+                <div className="flex-1 w-full space-y-3">
+                  {[0, 1, 2, 3].map((i) => (
+                    <Sk key={i} className="h-4 w-full" />
+                  ))}
+                </div>
+              </div>
+            </>,
+          )}
+          {card(
+            <>
+              <Sk className="h-5 w-32 mb-3" />
+              <Sk className="h-11 w-full mb-3" />
+              <div className="divide-y divide-slate-100">{rows(5)}</div>
+            </>,
+          )}
+        </>
+      )}
+      {(tab === "budgets" || tab === "settings") &&
+        [0, 1, 2].map((i) => (
+          <div key={i}>
+            {card(
+              <>
+                <Sk className="h-5 w-40 mb-4" />
+                <Sk className="h-11 w-full mb-3" />
+                <Sk className="h-11 w-2/3" />
+              </>,
+            )}
+          </div>
+        ))}
+    </div>
   );
-  const [receipt, setReceipt] = useState<File | null>(null);
-  const [detailId, setDetailId] = useState<string | null>(null); // photo from the tab bar camera button
+}
+
+function App() {
+  type TabId = "home" | "reports" | "budgets" | "settings";
+  const [tab, setTabState] = useState<TabId>("home"); // content (rendered in a transition)
+  const [navTab, setNavTab] = useState<TabId>("home"); // nav highlight (updates instantly)
+  const [isPending, startTransition] = useTransition();
+  const setTab = (t: TabId) => {
+    setNavTab(t);
+    window.scrollTo({ top: 0 });
+    startTransition(() => setTabState(t));
+  };
+  const [loaded, setLoaded] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null); // photo from the tab bar camera button
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
@@ -317,7 +408,15 @@ function App() {
       setBudgets(bgs || []);
       setUserSettings(settings || { id: "", monthlyCutoffDay: 1 });
     } catch (error: any) {
+      if (error.message === "Unauthorized") {
+        // expired/invalid token → back to login
+        apiClient.logout();
+        window.location.reload();
+        return;
+      }
       showToast(error.message || "Gagal memuat data", "error");
+    } finally {
+      setLoaded(true);
     }
   };
 
@@ -379,6 +478,20 @@ function App() {
         .reduce((a, b) => a + Number(b.amount), 0),
     [todaysTx],
   );
+
+  const createCategory = async (c: { name: string; icon: string; typeScope: "expense" | "income" | "both" }) => {
+    const same = categories.find((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+    if (same) return same;
+    try {
+      const data = await apiClient.createCategory(c);
+      setCategories((prev) => [...prev, data]);
+      showToast(`Kategori ${c.icon} ${c.name} ditambahkan`, "success");
+      return data as Category;
+    } catch (error: any) {
+      showToast(error.message || "Gagal menambah kategori", "error");
+      return null;
+    }
+  };
 
   const addTx = async (tx: {
     amount: number;
@@ -454,8 +567,17 @@ function App() {
 
   return (
     <div className="min-h-screen">
-      <Header tab={tab} setTab={setTab} />
-      <main className="mx-auto max-w-3xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-12">
+      <Header tab={navTab} setTab={setTab} />
+      <main className="relative mx-auto max-w-3xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-12" aria-busy={!loaded || isPending}>
+        {!loaded ? (
+          <TabSkeleton tab={navTab} />
+        ) : (
+        <>
+        {isPending && (
+          <div className="absolute inset-0 z-10 bg-app px-4 fade-in-delayed">
+            <TabSkeleton tab={navTab} />
+          </div>
+        )}
         {tab === "home" && (
           <Home
             categories={categories}
@@ -469,6 +591,7 @@ function App() {
             onOpenBudgets={() => setTab("budgets")}
             receipt={receipt}
             onReceiptDone={() => setReceipt(null)}
+            onCreateCategory={createCategory}
           />
         )}
         {tab === "reports" && (
@@ -498,12 +621,14 @@ function App() {
             transactions={txs}
           />
         )}
+        </>
+        )}
       </main>
       {detailTx && (
         <TxDetail t={detailTx} categories={categories} onClose={() => setDetailId(null)} onDelete={delTx} onUpdate={updateTx} />
       )}
       <TabBar
-        tab={tab}
+        tab={navTab}
         setTab={setTab}
         onReceipt={(f) => {
           setTab("home");
@@ -681,6 +806,7 @@ function Home({
   onOpenBudgets,
   receipt,
   onReceiptDone,
+  onCreateCategory,
 }: {
   categories: Category[];
   todaysTx: Tx[];
@@ -693,10 +819,11 @@ function Home({
   onOpenBudgets: () => void;
   receipt: File | null;
   onReceiptDone: () => void;
+  onCreateCategory: CreateCategory;
 }) {
   return (
     <section className="py-6 space-y-6">
-      <QuickAdd categories={categories} onAdd={onAdd} receipt={receipt} onReceiptDone={onReceiptDone} />
+      <QuickAdd categories={categories} onAdd={onAdd} receipt={receipt} onReceiptDone={onReceiptDone} onCreateCategory={onCreateCategory} />
       {budgetAlerts.length > 0 && (
         <button
           onClick={onOpenBudgets}
@@ -775,14 +902,29 @@ function QuickAdd({
   onAdd,
   receipt,
   onReceiptDone,
+  onCreateCategory,
 }: {
   categories: Category[];
   onAdd: (t: any) => void;
   receipt: File | null;
   onReceiptDone: () => void;
+  onCreateCategory: CreateCategory;
 }) {
   const [amount, setAmount] = useState<number>(0);
   const [details, setDetails] = useState<Detail[]>([]); // receipt line items from AI
+  const [suggestedCat, setSuggestedCat] = useState<{ name: string; icon: string } | null>(null); // AI: no matching category
+  const [creatingCat, setCreatingCat] = useState(false);
+  // One tap: create the suggested category and use it (form) / assign it to matching drafts
+  const addSuggested = async (sc: { name: string; icon: string }, scope: "expense" | "income") => {
+    setCreatingCat(true);
+    const c = await onCreateCategory({ ...sc, typeScope: scope });
+    setCreatingCat(false);
+    if (!c) return;
+    setDrafts((ds) =>
+      ds.map((d) => (d.suggestedCategory?.name === sc.name ? { ...d, categoryId: c.id, suggestedCategory: undefined } : d)),
+    );
+    return c;
+  };
   const [type, setType] = useState<"expense" | "income">("expense");
   const [categoryId, setCategoryId] = useState<string>("");
   const [note, setNote] = useState("");
@@ -827,6 +969,7 @@ function QuickAdd({
       setAmount(0);
       setNote("");
       setDetails([]);
+      setSuggestedCat(null);
       setDate(() => {
         const now = new Date();
         const pad = (n: number) => n.toString().padStart(2, "0");
@@ -863,6 +1006,7 @@ function QuickAdd({
       setType(r.type);
       setAmount(r.amount);
       if (r.categoryId) setCategoryId(r.categoryId);
+      setSuggestedCat(r.categoryId ? null : r.suggestedCategory || null);
       setNote(noteOf(r));
       setDetails(r.details || []);
       setDate(`${r.date}T12:00`);
@@ -1088,6 +1232,15 @@ function QuickAdd({
                       <div className="text-xs text-slate-500 truncate">
                         {cat?.name || "Tanpa Kategori"} · {new Date(`${d.date}T12:00`).toLocaleDateString("id-ID")}
                       </div>
+                      {!cat && d.suggestedCategory && (
+                        <button
+                          onClick={() => addSuggested(d.suggestedCategory!, d.type)}
+                          disabled={creatingCat || loading}
+                          className="mt-1 inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                        >
+                          + Kategori {d.suggestedCategory.icon} {d.suggestedCategory.name}
+                        </button>
+                      )}
                     </div>
                     <span className={`text-sm font-semibold tabular-nums ${d.type === "expense" ? "text-red-600" : "text-green-600"}`}>
                       {d.type === "expense" ? "−" : "+"}{fmt(d.amount)}
@@ -1189,6 +1342,27 @@ function QuickAdd({
               </select>
             </div>
           </div>
+          {suggestedCat && (
+            <div className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 pl-3 pr-1.5 py-1.5">
+              <span className="text-xl" aria-hidden="true">{suggestedCat.icon}</span>
+              <p className="flex-1 min-w-0 text-sm text-slate-700">
+                Belum ada kategori yang cocok. Saran: <span className="font-semibold">{suggestedCat.name}</span>
+              </p>
+              <button
+                onClick={async () => {
+                  const c = await addSuggested(suggestedCat, type);
+                  if (c) {
+                    setCategoryId(c.id);
+                    setSuggestedCat(null);
+                  }
+                }}
+                disabled={creatingCat || loading}
+                className="flex-shrink-0 h-10 px-3 rounded-lg bg-[#11b981] text-white text-sm font-semibold hover:bg-[#0f9f73] disabled:opacity-50"
+              >
+                {creatingCat ? "…" : "+ Tambah & pakai"}
+              </button>
+            </div>
+          )}
 
           <div>
             <label htmlFor="qa-note" className={label}>
@@ -1227,6 +1401,7 @@ function QuickAdd({
               setAmount(0);
               setNote("");
               setDetails([]);
+              setSuggestedCat(null);
             }}
             className="h-12 px-5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 active:bg-slate-100 transition-colors disabled:opacity-50"
             disabled={loading}
@@ -1364,20 +1539,43 @@ function TxRow({
 }
 
 function DetailList({ details }: { details: Detail[] }) {
-  const total = details.reduce((a, d) => a + d.qty * d.price, 0);
+  const lineTotal = (d: Detail) => d.qty * d.price - (d.discount || 0);
+  const total = details.reduce((a, d) => a + lineTotal(d), 0);
+  const saved = details.reduce((a, d) => a + (d.discount || 0), 0);
   return (
     <ul className="divide-y divide-slate-100 text-sm">
       {details.map((d, i) => (
         <li key={i} className="flex items-start justify-between gap-3 px-4 py-2.5">
           <div className="min-w-0">
-            <div className="text-slate-800 break-words">{d.name}</div>
+            <div className="text-slate-800 break-words">
+              {d.name}
+              {!!d.discount && (
+                <span className="ml-1.5 align-middle inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-700">
+                  Diskon
+                </span>
+              )}
+            </div>
             <div className="text-xs text-slate-500 tabular-nums">
               {d.qty} × {fmt(d.price)}
+              {!!d.discount && <span className="text-emerald-600"> · hemat {fmt(d.discount)}</span>}
             </div>
           </div>
-          <div className="font-medium text-slate-800 tabular-nums whitespace-nowrap">{fmt(d.qty * d.price)}</div>
+          <div className="text-right whitespace-nowrap tabular-nums">
+            {!!d.discount && (
+              <div className="text-xs text-slate-400 line-through" aria-label={`Harga asli ${fmt(d.qty * d.price)}`}>
+                {fmt(d.qty * d.price)}
+              </div>
+            )}
+            <div className={`font-medium ${d.discount ? "text-emerald-600" : "text-slate-800"}`}>{fmt(lineTotal(d))}</div>
+          </div>
         </li>
       ))}
+      {saved > 0 && (
+        <li className="flex justify-between px-4 py-2.5 text-emerald-600">
+          <span>Total hemat</span>
+          <span className="tabular-nums font-medium">−{fmt(saved)}</span>
+        </li>
+      )}
       <li className="flex justify-between px-4 py-2.5 font-semibold text-slate-800">
         <span>Subtotal barang</span>
         <span className="tabular-nums">{fmt(total)}</span>
@@ -1799,6 +1997,60 @@ function PieChart({
   );
 }
 
+// Renders items in pages as you scroll, inside a box with a
+// custom always-visible scroll indicator (iOS hides native scrollbars until scrolling).
+function LazyScrollList<T>({ items, render, pageSize = 20 }: { items: T[]; render: (item: T) => React.ReactNode; pageSize?: number }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(pageSize);
+  const [bar, setBar] = useState({ top: 0, size: 100, scrollable: false, atEnd: true });
+  const hasMore = count < items.length;
+
+  useEffect(() => {
+    setCount(pageSize);
+    boxRef.current?.scrollTo({ top: 0 });
+  }, [items, pageSize]);
+
+  // Runs on scroll and after each page renders: near the bottom (or box not yet full) → next page
+  const measure = () => {
+    const b = boxRef.current;
+    if (!b) return;
+    const max = b.scrollHeight - b.clientHeight;
+    if (hasMore && b.scrollTop >= max - 240) setCount((c) => Math.min(items.length, c + pageSize));
+    const size = Math.max(10, (b.clientHeight / b.scrollHeight) * 100);
+    setBar({ size, top: max > 0 ? (b.scrollTop / max) * (100 - size) : 0, scrollable: max > 1, atEnd: b.scrollTop >= max - 2 });
+  };
+  useEffect(measure, [count, items]);
+
+  return (
+    <div>
+      <div className="relative">
+        <div ref={boxRef} onScroll={measure} className="max-h-[28rem] overflow-y-auto no-scrollbar pr-3">
+          <div className="divide-y divide-slate-100">{items.slice(0, count).map(render)}</div>
+          {hasMore && (
+            <div className="py-3 text-center text-xs text-slate-400">
+              Memuat…
+            </div>
+          )}
+        </div>
+        {bar.scrollable && (
+          <>
+            <div aria-hidden="true" className="absolute right-0 top-1 bottom-1 w-1.5 rounded-full bg-slate-100">
+              <div className="absolute inset-x-0 rounded-full bg-slate-400" style={{ top: `${bar.top}%`, height: `${bar.size}%` }} />
+            </div>
+            {!bar.atEnd && <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 right-3 h-10 bg-gradient-to-t from-surface to-transparent" />}
+          </>
+        )}
+      </div>
+      <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
+        <span>
+          {Math.min(count, items.length)} dari {items.length} transaksi
+        </span>
+        {bar.scrollable && !bar.atEnd && <span>Geser ke bawah ↓</span>}
+      </div>
+    </div>
+  );
+}
+
 function Reports({
   categories,
   transactions,
@@ -1812,18 +2064,30 @@ function Reports({
   onDelete: (id: string) => void;
   onOpen: (t: Tx) => void;
 }) {
-  const [listFrom, setListFrom] = useState(() => ymd(getCustomMonthRange(new Date(), userSettings.monthlyCutoffDay).from));
-  const [listTo, setListTo] = useState(() => ymd(getCustomMonthRange(new Date(), userSettings.monthlyCutoffDay).to));
+  const cutoff = Number(userSettings.monthlyCutoffDay) || 1;
+  const initial = getCustomMonthRange(new Date(), cutoff);
+  const [period, setPeriod] = useState({ from: ymd(initial.from), to: ymd(initial.to) });
+  const [listFrom, setListFrom] = useState(period.from);
+  const [listTo, setListTo] = useState(period.to);
   const [searchQuery, setSearchQuery] = useState("");
-
-  // Jump to the previous/next cut-off period (e.g. 25 Okt–24 Nov ↔ 25 Nov–24 Des)
-  const shiftPeriod = (dir: -1 | 1) => {
-    const d = new Date(`${dir < 0 ? listFrom : listTo}T12:00`);
-    d.setDate(d.getDate() + dir);
-    const r = getCustomMonthRange(d, Number(userSettings.monthlyCutoffDay) || 1);
-    setListFrom(ymd(r.from));
-    setListTo(ymd(r.to));
+  const isFiltered = listFrom !== period.from || listTo !== period.to;
+  const resetFilter = () => {
+    setListFrom(period.from);
+    setListTo(period.to);
   };
+
+  // Jump to the previous/next cut-off period (e.g. 25 Okt–24 Nov ↔ 25 Nov–24 Des); clears the list filter
+  const shiftPeriod = (dir: -1 | 1) => {
+    const d = new Date(`${dir < 0 ? period.from : period.to}T12:00`);
+    d.setDate(d.getDate() + dir);
+    const r = getCustomMonthRange(d, cutoff);
+    const next = { from: ymd(r.from), to: ymd(r.to) };
+    setPeriod(next);
+    setListFrom(next.from);
+    setListTo(next.to);
+  };
+  const dateLabel = (v: string, year = false) =>
+    new Date(`${v}T12:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 
   const filteredTxs = useMemo(() => {
     let txs = transactions.filter((t) => {
@@ -1855,13 +2119,13 @@ function Reports({
           <Icon name="chevronLeft" />
         </button>
         <span className="text-sm font-semibold text-slate-800 tabular-nums">
-          {new Date(`${listFrom}T12:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} — {new Date(`${listTo}T12:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
+          {dateLabel(period.from)} — {dateLabel(period.to, true)}
         </span>
         <button onClick={() => shiftPeriod(1)} className="grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-surface text-slate-600 hover:bg-slate-50" aria-label="Periode berikutnya">
           <Icon name="chevronRight" />
         </button>
       </div>
-      <PieChart transactions={transactions} categories={categories} from={startOfDay(new Date(`${listFrom}T12:00`))} to={endOfDay(new Date(`${listTo}T12:00`))} cutoffDay={Number(userSettings.monthlyCutoffDay) || 1} />
+      <PieChart transactions={transactions} categories={categories} from={startOfDay(new Date(`${period.from}T12:00`))} to={endOfDay(new Date(`${period.to}T12:00`))} cutoffDay={cutoff} />
       <Card>
         <h3 className="font-semibold text-slate-700 mb-3">Log Transaksi</h3>
         <div className="grid gap-2 mb-3 sm:grid-cols-[1fr_1fr_12rem]">
@@ -1898,6 +2162,16 @@ function Reports({
             )}
           </div>
         </div>
+        {isFiltered && (
+          <div className="flex items-center justify-between gap-2 mb-3 rounded-xl bg-blue-50 border border-blue-200 pl-3 pr-1 py-1">
+            <span className="text-sm text-blue-800 truncate">
+              Filter: {listFrom === listTo ? dateLabel(listFrom, true) : `${dateLabel(listFrom)} — ${dateLabel(listTo, true)}`}
+            </span>
+            <button onClick={resetFilter} className="flex-shrink-0 h-10 px-3 rounded-lg text-sm font-semibold text-blue-800 hover:bg-blue-100">
+              Semua periode ini
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div className="rounded-xl bg-red-50 px-4 py-3">
             <div className="text-xs text-red-500 font-medium">Pengeluaran</div>
@@ -1908,17 +2182,18 @@ function Reports({
             <div className="text-base font-bold text-emerald-600">{fmt(totalIncome)}</div>
           </div>
         </div>
-        <div className="text-xs text-slate-400 mb-2">{filteredTxs.length} transaksi</div>
-        <div className="divide-y divide-gray-100 max-h-96 overflow-y-auto">
-          {filteredTxs.length === 0 && (
-            <div className="py-8 text-center text-gray-500 text-sm">
-              {searchQuery ? "Tidak ada transaksi yang ditemukan" : "Belum ada transaksi"}
-            </div>
-          )}
-          {filteredTxs.map((t) => (
-            <TxRow key={t.id} t={t} categories={categories} onDelete={onDelete} onOpen={onOpen} onDateClick={handleDateClick} />
-          ))}
-        </div>
+        {filteredTxs.length === 0 ? (
+          <div className="py-8 text-center text-slate-500 text-sm">
+            {searchQuery ? "Tidak ada transaksi yang ditemukan" : "Belum ada transaksi"}
+          </div>
+        ) : (
+          <LazyScrollList
+            items={filteredTxs}
+            render={(t) => (
+              <TxRow key={t.id} t={t} categories={categories} onDelete={onDelete} onOpen={onOpen} onDateClick={handleDateClick} />
+            )}
+          />
+        )}
       </Card>
     </section>
   );

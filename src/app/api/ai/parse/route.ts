@@ -27,11 +27,11 @@ export async function POST(req: NextRequest) {
 Ubah input user menjadi daftar transaksi (items).
 Aturan:
 - Satu teks bisa berisi beberapa transaksi ("nasi 20k, kopi 15k" = 2 item). Satu barang/aktivitas = satu item.
-- Jika ada foto struk/nota: buat SATU item dengan TOTAL yang dibayar, title = nama toko/jenis belanja, description = ringkasan barang, date = tanggal di struk (jika terbaca). Isi details dengan setiap baris barang di struk: name (nama barang, rapikan singkatan), qty (jumlah, default 1), price (harga per satuan). Jangan masukkan baris TOTAL/TUNAI/KEMBALI/PPN/diskon sebagai barang.
+- Jika ada foto struk/nota: buat SATU item dengan TOTAL yang dibayar, title = nama toko/jenis belanja, description = ringkasan barang, date = tanggal di struk (jika terbaca). Isi details dengan setiap baris barang di struk: name (nama barang, rapikan singkatan), qty (jumlah, default 1), price (harga ASLI per satuan sebelum diskon). Jika barang itu kena diskon/potongan/promo/hemat (biasanya baris di bawahnya, mis. "DISC", "POT", "HEMAT", "PROMO", angka minus, atau harga dicoret), isi discount = total potongan rupiah untuk baris barang itu (angka positif); jika tidak ada diskon, discount = 0. Jangan masukkan baris diskon, TOTAL, TUNAI, KEMBALI, PPN sebagai barang terpisah. Amount transaksi tetap TOTAL yang dibayar.
 - Untuk input teks biasa, details = [].
 - amount dalam rupiah, angka bulat. "20K"/"20rb" = 20000, "1.5jt" = 1500000, "25 ribu" = 25000.
 - type "income" untuk gaji/terima/dapat uang, selain itu "expense".
-- categoryId WAJIB salah satu id dari daftar kategori di bawah yang paling cocok (sesuai typeScope).
+- categoryId = id dari daftar kategori di bawah yang cocok (sesuai typeScope). Jika TIDAK ADA yang benar-benar cocok, isi categoryId = "" dan isi newCategory dengan saran kategori baru: name (1-2 kata, umum, mis. "Transportasi", "Kesehatan") dan icon (1 emoji). Jika ada yang cocok, newCategory dikosongkan.
 - title singkat (maks 4 kata), description satu kalimat pendek, bahasa Indonesia.
 - date format YYYY-MM-DD; "kemarin" = sehari sebelum hari ini; default hari ini.
 Kategori: ${JSON.stringify(cats.map(c => ({ id: c.id, name: c.name, typeScope: c.typeScope })))}
@@ -53,6 +53,10 @@ Teks: ${JSON.stringify(text)}`;
                 amount: { type: 'NUMBER' },
                 type: { type: 'STRING', enum: ['expense', 'income'] },
                 categoryId: { type: 'STRING' },
+                newCategory: {
+                  type: 'OBJECT',
+                  properties: { name: { type: 'STRING' }, icon: { type: 'STRING' } },
+                },
                 title: { type: 'STRING' },
                 description: { type: 'STRING' },
                 date: { type: 'STRING' },
@@ -64,6 +68,7 @@ Teks: ${JSON.stringify(text)}`;
                       name: { type: 'STRING' },
                       qty: { type: 'NUMBER' },
                       price: { type: 'NUMBER' },
+                      discount: { type: 'NUMBER' },
                     },
                     required: ['name', 'price'],
                   },
@@ -78,13 +83,24 @@ Teks: ${JSON.stringify(text)}`;
       image ? 30000 : 15000,
     );
 
+    // Valid existing category, else a cleaned suggestion (reusing an existing one if the name matches)
+    const pickCategory = (o: any): { categoryId: string; suggestedCategory?: { name: string; icon: string } } => {
+      if (cats.some(c => c.id === o.categoryId)) return { categoryId: o.categoryId };
+      const name = String(o.newCategory?.name || '').trim().slice(0, 30);
+      if (!name) return { categoryId: '' };
+      const same = cats.find(c => c.name.trim().toLowerCase() === name.toLowerCase());
+      if (same) return { categoryId: same.id };
+      const icon = Array.from(String(o.newCategory?.icon || '📦').trim())[0] || '📦'; // one emoji
+      return { categoryId: '', suggestedCategory: { name, icon } };
+    };
+
     // Jangan percaya output AI mentah-mentah
     const items = (Array.isArray(out.items) ? out.items : [])
       .slice(0, 20)
       .map((o: any) => ({
         amount: Math.max(0, Math.round(Number(o.amount) || 0)),
         type: o.type === 'income' ? 'income' : 'expense',
-        categoryId: cats.some(c => c.id === o.categoryId) ? o.categoryId : '',
+        ...pickCategory(o),
         title: String(o.title || '').slice(0, 60),
         description: String(o.description || '').slice(0, 200),
         date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : today,

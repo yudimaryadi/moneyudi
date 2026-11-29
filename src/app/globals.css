@@ -191,3 +191,11 @@ textarea:focus-visible {
     background-position: -200% 0;
   }
 }
+
+/* Hide the native scrollbar where a custom indicator is drawn */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Skeleton overlay only becomes visible if a tab takes >150ms to render (no flash on fast switches) */
+@keyframes fade-in-delayed { from { opacity: 0; } to { opacity: 1; } }
+.fade-in-delayed { animation: fade-in-delayed 0.2s ease 0.15s both; }
