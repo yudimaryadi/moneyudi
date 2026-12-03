@@ -162,6 +162,16 @@ class ApiClient {
     return this.request('/ai/insight', { method: 'POST', body: JSON.stringify(summary) });
   }
 
+  async foodAi(data: { lat: number; lng: number; slot: 'siang' | 'sore'; budget: number | null; recent: string[]; exclude: string[]; pool?: unknown[] }): Promise<{
+    places: {
+      name: string; kind: string; menu: string; price: number | null; // price = AI estimate
+      distance: string; openNow: boolean | null; reason: string; mapsUrl: string;
+    }[];
+    pool?: unknown[]; // fresh OpenStreetMap list to cache client-side
+  }> {
+    return this.request('/ai/food', { method: 'POST', body: JSON.stringify(data) });
+  }
+
   async vocabAi(data: { avoid: string[]; topics: string[] }): Promise<{
     word: string; partOfSpeech: string; phonetic: string; meaningId: string; meaningEn: string;
     examples: { en: string; id: string }[]; tip: string;
