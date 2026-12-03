@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { apiClient } from "../lib/api-client";
 import { ToastContainer, showToast } from "../components/Toast";
 import { VocabCard } from "../components/VocabCard";
+import { FoodCard, type MealBudget, type Place } from "../components/FoodCard";
 
 type Category = {
   id: string;
@@ -33,6 +34,33 @@ const parseDetails = (t: Tx): Detail[] => {
 };
 // Newest-added first (createdAt), falling back to the transaction date
 const byNewest = (a: Tx, b: Tx) => (b.createdAt || b.date).localeCompare(a.createdAt || a.date);
+type Prefill = { amount: number; note: string; categoryId?: string };
+
+// Food spending context for meal recommendations:
+// budget path = (food budget − spent this period) / days left / 2 meals; else median meal of last 60 days
+const FOOD_RE = /makan|food|kuliner|resto|jajan|sarapan/i;
+function mealContext(txs: Tx[], categories: Category[], budgets: Budget[], cutoff: number) {
+  const foodIds = categories.filter((c) => c.typeScope !== "income" && FOOD_RE.test(c.name)).map((c) => c.id);
+  const now = new Date();
+  const period = getCustomMonthRange(now, cutoff);
+  const limit = budgets.filter((b) => foodIds.includes(b.categoryId)).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const food = txs.filter((t) => t.type === "expense" && foodIds.includes(t.categoryId || ""));
+  let budget: MealBudget = { perMeal: null, source: null };
+  if (limit > 0) {
+    const spent = food.filter((t) => new Date(t.date) >= period.from && new Date(t.date) <= period.to).reduce((a, t) => a + Number(t.amount), 0);
+    const daysLeft = Math.max(1, Math.ceil((period.to.getTime() - startOfDay(now).getTime()) / 86400000));
+    budget = { perMeal: Math.max(0, Math.round((limit - spent) / daysLeft / 2 / 1000) * 1000), source: "anggaran" };
+  } else {
+    const since = Date.now() - 60 * 86400000;
+    const amounts = food.filter((t) => new Date(t.date).getTime() >= since).map((t) => Number(t.amount)).sort((a, b) => a - b);
+    if (amounts.length) budget = { perMeal: Math.round(amounts[Math.floor(amounts.length / 2)] / 1000) * 1000, source: "riwayat" };
+  }
+  const threeDays = Date.now() - 3 * 86400000;
+  const recent = Array.from(
+    new Set(food.filter((t) => new Date(t.date).getTime() >= threeDays).map((t) => (t.note || "").split(" — ")[0]).filter(Boolean)),
+  ).slice(0, 6);
+  return { budget, recent, foodCategoryId: foodIds[0] };
+}
 type Budget = {
   id: string;
   amount: number;
@@ -438,6 +466,11 @@ function App() {
   );
 
   const detailTx = txs.find((t) => t.id === detailId);
+  const meal = useMemo(
+    () => mealContext(txs, categories, budgets, Number(userSettings.monthlyCutoffDay) || 1),
+    [txs, categories, budgets, userSettings],
+  );
+  const [prefill, setPrefill] = useState<Prefill | null>(null); // "Catat makan di sini" → QuickAdd
 
   // Budget warnings for the current cut-off period (>= 80% of limit)
   const period = getCustomMonthRange(new Date(), Number(userSettings.monthlyCutoffDay) || 1);
@@ -592,6 +625,12 @@ function App() {
             receipt={receipt}
             onReceiptDone={() => setReceipt(null)}
             onCreateCategory={createCategory}
+            meal={meal}
+            prefill={prefill}
+            onPrefillDone={() => setPrefill(null)}
+            onLogMeal={(p: Place) =>
+              setPrefill({ amount: p.price || 0, note: p.menu ? `${p.name} — ${p.menu}` : p.name, categoryId: meal.foodCategoryId })
+            }
           />
         )}
         {tab === "reports" && (
@@ -807,6 +846,10 @@ function Home({
   receipt,
   onReceiptDone,
   onCreateCategory,
+  meal,
+  prefill,
+  onPrefillDone,
+  onLogMeal,
 }: {
   categories: Category[];
   todaysTx: Tx[];
@@ -820,10 +863,22 @@ function Home({
   receipt: File | null;
   onReceiptDone: () => void;
   onCreateCategory: CreateCategory;
+  meal: { budget: MealBudget; recent: string[] };
+  prefill: Prefill | null;
+  onPrefillDone: () => void;
+  onLogMeal: (p: Place) => void;
 }) {
   return (
     <section className="py-6 space-y-6">
-      <QuickAdd categories={categories} onAdd={onAdd} receipt={receipt} onReceiptDone={onReceiptDone} onCreateCategory={onCreateCategory} />
+      <QuickAdd
+        categories={categories}
+        onAdd={onAdd}
+        receipt={receipt}
+        onReceiptDone={onReceiptDone}
+        onCreateCategory={onCreateCategory}
+        prefill={prefill}
+        onPrefillDone={onPrefillDone}
+      />
       {budgetAlerts.length > 0 && (
         <button
           onClick={onOpenBudgets}
@@ -855,6 +910,7 @@ function Home({
           </ul>
         </button>
       )}
+      <FoodCard budget={meal.budget} recent={meal.recent} onLog={onLogMeal} />
       <div className="grid grid-cols-2 gap-3">
         <StatCard
           title="Pengeluaran Hari Ini"
@@ -903,12 +959,16 @@ function QuickAdd({
   receipt,
   onReceiptDone,
   onCreateCategory,
+  prefill,
+  onPrefillDone,
 }: {
   categories: Category[];
   onAdd: (t: any) => void;
   receipt: File | null;
   onReceiptDone: () => void;
   onCreateCategory: CreateCategory;
+  prefill: Prefill | null;
+  onPrefillDone: () => void;
 }) {
   const [amount, setAmount] = useState<number>(0);
   const [details, setDetails] = useState<Detail[]>([]); // receipt line items from AI
@@ -1098,6 +1158,21 @@ function QuickAdd({
   };
 
   // Photo taken from the tab bar camera button; ref guards against double-run
+  const handledPrefill = useRef<Prefill | null>(null);
+  useEffect(() => {
+    if (!prefill || handledPrefill.current === prefill) return;
+    handledPrefill.current = prefill;
+    setType("expense");
+    setAmount(prefill.amount);
+    setNote(prefill.note);
+    if (prefill.categoryId) setCategoryId(prefill.categoryId);
+    setDetails([]);
+    setSuggestedCat(null);
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast("Cek nominal lalu tekan Simpan", "info");
+    onPrefillDone();
+  }, [prefill]);
+
   const handledReceipt = useRef<File | null>(null);
   useEffect(() => {
     if (!receipt || handledReceipt.current === receipt) return;
