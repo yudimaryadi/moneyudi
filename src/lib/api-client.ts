@@ -1,3 +1,5 @@
+export type Fast = { id: string; start: string; end: string; targetHours: string };
+
 const API_BASE_URL = '/api'
 
 class ApiClient {
@@ -162,7 +164,7 @@ class ApiClient {
     return this.request('/ai/insight', { method: 'POST', body: JSON.stringify(summary) });
   }
 
-  async foodAi(data: { lat: number; lng: number; slot: 'siang' | 'sore'; budget: number | null; recent: string[]; exclude: string[]; pool?: unknown[] }): Promise<{
+  async foodAi(data: { lat: number; lng: number; slot: 'siang' | 'sore'; budget: number | null; recent: string[]; exclude: string[]; pool?: unknown[]; mode?: 'buka' | 'akhir' | null }): Promise<{
     places: {
       name: string; kind: string; menu: string; price: number | null; // price = AI estimate
       distance: string; openNow: boolean | null; reason: string; mapsUrl: string;
@@ -184,7 +186,20 @@ class ApiClient {
     return this.request('/user-settings');
   }
 
-  async updateUserSettings(data: { monthlyCutoffDay: number }) {
+  // Intermittent fasting
+  async getFasts(): Promise<Fast[]> {
+    return this.request('/fasts');
+  }
+
+  async startFast(data: { targetHours: number; start?: string }): Promise<Fast> {
+    return this.request('/fasts', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateFast(id: string, data: { start?: string; end?: string }): Promise<Fast> {
+    return this.request(`/fasts/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+  }
+
+  async updateUserSettings(data: { monthlyCutoffDay?: number; fastProtocol?: string; fastEatStart?: string; fastAck?: boolean }) {
     return this.request('/user-settings', {
       method: 'PATCH',
       body: JSON.stringify(data),

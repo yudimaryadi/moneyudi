@@ -24,6 +24,7 @@ export const SHEETS = {
   TRANSACTIONS: 'transactions',
   BUDGETS: 'budgets',
   SETTINGS: 'settings',
+  FASTS: 'fasts',
 };
 
 // Headers for each sheet
@@ -32,8 +33,31 @@ const HEADERS: Record<string, string[]> = {
   categories: ['id', 'userId', 'name', 'icon', 'typeScope', 'createdAt'],
   transactions: ['id', 'userId', 'amount', 'type', 'note', 'categoryId', 'date', 'createdAt', 'details'],
   budgets: ['id', 'userId', 'amount', 'categoryId', 'period', 'createdAt'],
-  settings: ['userId', 'monthlyCutoffDay'],
+  settings: ['userId', 'monthlyCutoffDay', 'fastProtocol', 'fastEatStart', 'fastAck'],
+  fasts: ['id', 'userId', 'start', 'end', 'targetHours', 'createdAt'],
 };
+
+// Create a sheet (with its header row) the first time it is used, for sheets added after
+// a user's last login (initSheets only runs on login/register).
+const ensured = new Set<string>();
+export async function ensureSheet(name: string) {
+  if (ensured.has(name)) return;
+  const sheets = await getSheets();
+  const res = await sheets.spreadsheets.get({ spreadsheetId: SPREADSHEET_ID });
+  if (!res.data.sheets?.some((sh) => sh.properties?.title === name)) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: { requests: [{ addSheet: { properties: { title: name } } }] },
+    });
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `${name}!A1`,
+      valueInputOption: 'RAW',
+      requestBody: { values: [HEADERS[name]] },
+    });
+  }
+  ensured.add(name);
+}
 
 export async function initSheets() {
   const sheets = await getSheets();

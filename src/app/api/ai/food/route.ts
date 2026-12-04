@@ -122,6 +122,13 @@ export async function POST(req: NextRequest) {
     (Array.isArray(a) ? a : []).slice(0, n).map((x) => String(x).slice(0, 60)).filter(Boolean);
   const recent = list(b.recent, 10);
   const exclude = new Set(list(b.exclude, 20).map((x) => x.toLowerCase()));
+  // Intermittent fasting phase (from the diet feature)
+  const fastNote =
+    b.mode === 'buka'
+      ? 'User baru BUKA PUASA (puasa intermiten): utamakan makanan tinggi protein & serat, tidak terlalu manis/berminyak.'
+      : b.mode === 'akhir'
+        ? 'Ini MAKAN TERAKHIR sebelum puasa intermiten panjang: utamakan yang mengenyangkan lama (protein, serat), porsi wajar.'
+        : '';
 
   try {
     let pool = cleanPool(b.pool);
@@ -147,6 +154,7 @@ export async function POST(req: NextRequest) {
         {
           text: `Kamu teman yang bantu memilih tempat makan ${slot === 'siang' ? 'siang' : 'sore/malam'} di Indonesia. Sekarang ${now} WIB.
 ${budget ? `Budget per makan sekitar Rp${budget}. Pilih 2-3 tempat yang kira-kira masuk budget DAN 1-2 tempat bagus yang lebih mahal (tetap tampilkan, user ingin bisa memilih).` : 'Pilih tempat yang beragam harga.'}
+${fastNote}
 ${recent.length ? `Baru-baru ini user makan: ${recent.join('; ')}. Utamakan jenis makanan yang berbeda.` : ''}
 Pilih TEPAT 4 tempat dari daftar kandidat di bawah (pakai id-nya, jangan mengarang tempat lain). Utamakan yang dekat dan kemungkinan buka sekarang.
 Untuk tiap tempat isi:
