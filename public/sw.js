@@ -1,5 +1,5 @@
-/* MoneYudi SW v1 */
-const VERSION = 'v1';
+/* MoneYudi SW v2 (push notifications) */
+const VERSION = 'v2';
 const CACHE_NAME = `moneyudi-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
 const ASSETS = [
@@ -62,5 +62,34 @@ self.addEventListener('fetch', (event) => {
   // Default → try network, fallback cache
   event.respondWith(
     fetch(req).catch(() => caches.match(req))
+  );
+});
+
+// Push from the server (diet: eating window opens / fasting starts).
+// iOS requires every push to show a notification, so always call showNotification.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data && event.data.text() }; }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'MoneYudi', {
+      body: data.body || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag, // same tag replaces an older notification instead of stacking
+      data: { url: data.url || '/' },
+    })
+  );
+});
+
+// Tap → focus the open app (or open it) at the notification's URL
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => w.url.startsWith(self.location.origin));
+      if (win) return win.navigate(url).then((w) => (w || win).focus());
+      return self.clients.openWindow(url);
+    })
   );
 });

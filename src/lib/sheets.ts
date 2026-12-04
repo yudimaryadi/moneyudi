@@ -25,6 +25,7 @@ export const SHEETS = {
   BUDGETS: 'budgets',
   SETTINGS: 'settings',
   FASTS: 'fasts',
+  PUSH: 'push',
 };
 
 // Headers for each sheet
@@ -35,6 +36,8 @@ const HEADERS: Record<string, string[]> = {
   budgets: ['id', 'userId', 'amount', 'categoryId', 'period', 'createdAt'],
   settings: ['userId', 'monthlyCutoffDay', 'fastProtocol', 'fastEatStart', 'fastAck'],
   fasts: ['id', 'userId', 'start', 'end', 'targetHours', 'createdAt'],
+  // One row per device subscription; lastSent = JSON {notificationKey: localDate} to avoid repeats
+  push: ['id', 'userId', 'endpoint', 'p256dh', 'auth', 'tz', 'lastSent', 'createdAt'],
 };
 
 // Create a sheet (with its header row) the first time it is used, for sheets added after

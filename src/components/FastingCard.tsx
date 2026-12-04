@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import type { Fast } from '../lib/api-client'
 import { PROTOCOLS, fastingStatus, dayResults, streak, fmtDuration, type FastingStatus } from '../lib/fasting'
+import { PushToggle } from './PushToggle'
 
 export type FastingSettings = { fastProtocol?: string; fastEatStart?: string; fastAck?: string }
 
@@ -327,6 +328,8 @@ export function FastingCard({
           </button>
         </div>
       )}
+
+      <PushToggle />
 
       <div className="mt-4 flex items-center justify-between">
         <div className="flex gap-1.5" aria-label="Riwayat 7 hari">
