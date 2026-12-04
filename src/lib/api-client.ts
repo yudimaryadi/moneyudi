@@ -186,6 +186,19 @@ class ApiClient {
     return this.request('/user-settings');
   }
 
+  // Push notifications (this device)
+  async subscribePush(subscription: PushSubscriptionJSON, tz: string) {
+    return this.request('/push', { method: 'POST', body: JSON.stringify({ subscription, tz }) });
+  }
+
+  async unsubscribePush(endpoint: string) {
+    return this.request('/push', { method: 'DELETE', body: JSON.stringify({ endpoint }) });
+  }
+
+  async testPush(): Promise<{ sent: number }> {
+    return this.request('/push/test', { method: 'POST' });
+  }
+
   // Intermittent fasting
   async getFasts(): Promise<Fast[]> {
     return this.request('/fasts');

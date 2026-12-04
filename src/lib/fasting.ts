@@ -107,6 +107,64 @@ export function streak(now: Date, fasts: Fast[]) {
   return n
 }
 
+// ---- Push notification schedule (runs on the server, in the user's own time zone) ----
+
+export type FastNotice = { key: 'open' | 'close'; date: string; title: string; body: string }
+
+/** Local wall-clock parts of `now` in an IANA time zone (e.g. "Asia/Jakarta"). */
+export function localParts(now: Date, tz: string) {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const p = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]))
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) }
+}
+
+const shiftDate = (ymd: string, days: number) => {
+  const d = new Date(`${ymd}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+const clock = (min: number) => `${String(Math.floor((((min % 1440) + 1440) % 1440) / 60)).padStart(2, '0')}:${String(((min % 60) + 60) % 60).padStart(2, '0')}`
+
+/**
+ * Notifications due now: "eating window opens" and "fasting starts" (window closes).
+ * Due when the event happened within the last `graceMin` minutes (cron runs every ~5-10 min)
+ * and wasn't sent yet for that event's date (`lastSent[key] === date`).
+ */
+export function dueFastNotices(
+  now: Date,
+  tz: string,
+  protocol: string,
+  eatStart: string,
+  lastSent: Record<string, string>,
+  graceMin = 20,
+): FastNotice[] {
+  const p = PROTOCOLS[protocol]
+  if (!p) return []
+  const { date: today, minutes: nowMin } = localParts(now, tz)
+  const [h, m] = eatStart.split(':').map(Number)
+  const open = h * 60 + m
+  const close = open + p.eat * 60 // may pass midnight
+  const out: FastNotice[] = []
+  for (const dayOff of [-1, 0]) {
+    const events: [FastNotice['key'], number][] = [
+      ['open', dayOff * 1440 + open],
+      ['close', dayOff * 1440 + close],
+    ]
+    for (const [key, at] of events) {
+      const ago = nowMin - at
+      if (ago < 0 || ago >= graceMin) continue
+      const date = shiftDate(today, Math.floor(at / 1440))
+      if (lastSent[key] === date) continue
+      out.push(
+        key === 'open'
+          ? { key, date, title: '🍽️ Waktunya makan', body: `Jendela makan dibuka sampai ${clock(close)}. Buka puasa dengan protein & serat.` }
+          : { key, date, title: '🌙 Waktunya mulai puasa', body: `Jendela makan sudah tutup. Puasa ${p.fast} jam sampai ${clock(close + p.fast * 60)}.` },
+      )
+    }
+  }
+  return out
+}
+
 export const fmtDuration = (ms: number) => {
   const m = Math.max(0, Math.floor(ms / 60_000))
   return `${Math.floor(m / 60)}j ${String(m % 60).padStart(2, '0')}m`
