@@ -6,8 +6,9 @@ import { ToastContainer, showToast } from "../components/Toast";
 import { VocabCard } from "../components/VocabCard";
 import { FoodCard, type MealBudget, type Place } from "../components/FoodCard";
 import { FastingCard } from "../components/FastingCard";
+import { NotifBell, NotifInbox } from "../components/NotifInbox";
 import { PROTOCOLS, fastingStatus, autoStartAt, activeFast, fmtDuration, type FastingStatus } from "../lib/fasting";
-import type { Fast } from "../lib/api-client";
+import type { Fast, Notif } from "../lib/api-client";
 
 type Category = {
   id: string;
@@ -428,14 +429,16 @@ function App() {
 
   const fetchAll = async () => {
     try {
-      const [cats, transactions, bgs, settings, fastRows] = await Promise.all([
+      const [cats, transactions, bgs, settings, fastRows, notifRows] = await Promise.all([
         apiClient.getCategories(),
         apiClient.getTransactions(),
         apiClient.getBudgets(),
         apiClient.getUserSettings(),
         apiClient.getFasts().catch(() => [] as Fast[]),
+        apiClient.getNotifs().catch(() => ({ items: [] as Notif[], unread: 0 })),
       ]);
       setFasts(fastRows || []);
+      setInbox(notifRows);
       setCategories(cats || []);
       setTxs(transactions || []);
       setBudgets(bgs || []);
@@ -480,6 +483,32 @@ function App() {
 
   // ---- Intermittent fasting ----
   const [fasts, setFasts] = useState<Fast[]>([]);
+
+  // ---- Notification inbox + app-icon badge ----
+  const [inbox, setInbox] = useState<{ items: Notif[]; unread: number }>({ items: [], unread: 0 });
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set()); // unread when the inbox was opened → still highlighted
+  useEffect(() => {
+    // Coming back to the app (e.g. after tapping a notification) → refresh the inbox
+    const onVisible = () =>
+      document.visibilityState === "visible" && apiClient.getNotifs().then(setInbox).catch(() => {});
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+  useEffect(() => {
+    // Keep the home-screen icon badge equal to the unread count (Badging API, where supported)
+    const nav = navigator as any;
+    if (inbox.unread > 0) nav.setAppBadge?.(inbox.unread).catch?.(() => {});
+    else nav.clearAppBadge?.().catch?.(() => {});
+  }, [inbox.unread]);
+  const openInbox = () => {
+    setFreshIds(new Set(inbox.items.filter((n) => !n.read).map((n) => n.id)));
+    setInboxOpen(true);
+    if (!inbox.unread) return;
+    // Opening the inbox marks everything as read (like most shopping apps clear the count)
+    setInbox((prev) => ({ items: prev.items.map((n) => ({ ...n, read: true })), unread: 0 }));
+    apiClient.markNotifsRead({ all: true }).catch(() => {});
+  };
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 60_000);
@@ -669,7 +698,18 @@ function App() {
 
   return (
     <div className="min-h-screen">
-      <Header tab={navTab} setTab={setTab} />
+      <Header tab={navTab} setTab={setTab} unread={inbox.unread} onOpenInbox={openInbox} />
+      {inboxOpen && (
+        <NotifInbox
+          items={inbox.items}
+          freshIds={freshIds}
+          onClose={() => setInboxOpen(false)}
+          onOpenItem={() => {
+            setInboxOpen(false);
+            setTab("home"); // diet notifications point to the home screen (fasting card)
+          }}
+        />
+      )}
       <main className="relative mx-auto max-w-3xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-12" aria-busy={!loaded || isPending}>
         {!loaded ? (
           <TabSkeleton tab={navTab} />
@@ -826,7 +866,7 @@ const NAV = [
   { id: "settings", label: "Pengaturan", icon: "settings" },
 ] as const;
 
-function Header({ tab, setTab }: { tab: any; setTab: any }) {
+function Header({ tab, setTab, unread, onOpenInbox }: { tab: any; setTab: any; unread: number; onOpenInbox: () => void }) {
   const { dark, toggle } = useTheme();
   const logout = () => {
     apiClient.logout();
@@ -853,6 +893,7 @@ function Header({ tab, setTab }: { tab: any; setTab: any }) {
           ))}
         </nav>
         <div className="flex items-center gap-1">
+          <NotifBell unread={unread} onClick={onOpenInbox} />
           <button onClick={toggle} className={iconBtn} aria-label={dark ? "Ganti ke tema terang" : "Ganti ke tema gelap"} title={dark ? "Tema terang" : "Tema gelap"}>
             <Icon name={dark ? "sun" : "moon"} />
           </button>

@@ -72,18 +72,6 @@ export function PushToggle() {
     }
   }
 
-  const test = async () => {
-    setBusy(true)
-    try {
-      const r = await apiClient.testPush()
-      showToast(`Notifikasi tes dikirim ke ${r.sent} perangkat`, 'success')
-    } catch (e: any) {
-      showToast(e?.message || 'Gagal mengirim tes', 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const hint: Partial<Record<State, string>> = {
     'ios-install': 'Di iPhone, pasang dulu: Safari → Share → Add to Home Screen, lalu buka MoneYudi dari ikon itu.',
     unsupported: 'Browser ini belum mendukung notifikasi.',
@@ -115,11 +103,6 @@ export function PushToggle() {
           </button>
         )}
       </div>
-      {state === 'on' && (
-        <button onClick={test} disabled={busy} className="mt-2 w-full h-9 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 disabled:opacity-50">
-          Kirim notifikasi tes
-        </button>
-      )}
     </div>
   )
 }
