@@ -56,10 +56,12 @@ export function FoodCard({
   budget,
   recent,
   onLog,
+  mode = null,
 }: {
   budget: MealBudget
   recent: string[]
   onLog: (p: Place) => void
+  mode?: 'buka' | 'akhir' | null // intermittent fasting phase, when the diet feature is on
 }) {
   const slot = slotNow()
   const [places, setPlaces] = useState<Place[] | null>(null)
@@ -82,6 +84,7 @@ export function FoodCard({
         budget: budget.perMeal,
         recent,
         exclude: more && places ? places.map((p) => p.name) : [],
+        mode,
         pool: loadPool(lat, lng),
       })
       if (r.pool) savePool(lat, lng, r.pool)
@@ -102,7 +105,8 @@ export function FoodCard({
   const sorted = places ? [...places].sort((a, b) => Number(overBy(a) > 0) - Number(overBy(b) > 0)) : []
 
   const busy = status !== 'idle'
-  const title = slot === 'siang' ? 'Mau makan apa siang ini?' : 'Mau makan apa sore ini?'
+  const title =
+    mode === 'buka' ? 'Mau buka puasa pakai apa?' : mode === 'akhir' ? 'Makan terakhir sebelum puasa' : slot === 'siang' ? 'Mau makan apa siang ini?' : 'Mau makan apa sore ini?'
 
   return (
     <section aria-labelledby="food-title" className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-5">

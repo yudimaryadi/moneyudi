@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRows, deleteRow, SHEETS } from '@/lib/sheets';
+import { getRows, deleteRow, SHEETS, ensureSheet } from '@/lib/sheets';
 import { verifyToken } from '@/lib/auth';
 
 async function deleteUserRows(sheet: string, userId: string) {
@@ -18,6 +18,8 @@ export async function DELETE(req: NextRequest) {
     await deleteUserRows(SHEETS.CATEGORIES, userId);
     await deleteUserRows(SHEETS.BUDGETS, userId);
     await deleteUserRows(SHEETS.SETTINGS, userId);
+    await ensureSheet(SHEETS.FASTS);
+    await deleteUserRows(SHEETS.FASTS, userId);
 
     const users = await getRows(SHEETS.USERS);
     const idx = users.findIndex(u => u.id === userId);

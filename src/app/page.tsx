@@ -5,6 +5,9 @@ import { apiClient } from "../lib/api-client";
 import { ToastContainer, showToast } from "../components/Toast";
 import { VocabCard } from "../components/VocabCard";
 import { FoodCard, type MealBudget, type Place } from "../components/FoodCard";
+import { FastingCard } from "../components/FastingCard";
+import { PROTOCOLS, fastingStatus, autoStartAt, activeFast, fmtDuration, type FastingStatus } from "../lib/fasting";
+import type { Fast } from "../lib/api-client";
 
 type Category = {
   id: string;
@@ -39,7 +42,7 @@ type Prefill = { amount: number; note: string; categoryId?: string };
 // Food spending context for meal recommendations:
 // budget path = (food budget − spent this period) / days left / 2 meals; else median meal of last 60 days
 const FOOD_RE = /makan|food|kuliner|resto|jajan|sarapan/i;
-function mealContext(txs: Tx[], categories: Category[], budgets: Budget[], cutoff: number) {
+function mealContext(txs: Tx[], categories: Category[], budgets: Budget[], cutoff: number, mealsPerDay = 2) {
   const foodIds = categories.filter((c) => c.typeScope !== "income" && FOOD_RE.test(c.name)).map((c) => c.id);
   const now = new Date();
   const period = getCustomMonthRange(now, cutoff);
@@ -49,7 +52,7 @@ function mealContext(txs: Tx[], categories: Category[], budgets: Budget[], cutof
   if (limit > 0) {
     const spent = food.filter((t) => new Date(t.date) >= period.from && new Date(t.date) <= period.to).reduce((a, t) => a + Number(t.amount), 0);
     const daysLeft = Math.max(1, Math.ceil((period.to.getTime() - startOfDay(now).getTime()) / 86400000));
-    budget = { perMeal: Math.max(0, Math.round((limit - spent) / daysLeft / 2 / 1000) * 1000), source: "anggaran" };
+    budget = { perMeal: Math.max(0, Math.round((limit - spent) / daysLeft / mealsPerDay / 1000) * 1000), source: "anggaran" };
   } else {
     const since = Date.now() - 60 * 86400000;
     const amounts = food.filter((t) => new Date(t.date).getTime() >= since).map((t) => Number(t.amount)).sort((a, b) => a - b);
@@ -59,7 +62,7 @@ function mealContext(txs: Tx[], categories: Category[], budgets: Budget[], cutof
   const recent = Array.from(
     new Set(food.filter((t) => new Date(t.date).getTime() >= threeDays).map((t) => (t.note || "").split(" — ")[0]).filter(Boolean)),
   ).slice(0, 6);
-  return { budget, recent, foodCategoryId: foodIds[0] };
+  return { budget, recent, foodCategoryId: foodIds[0], foodIds };
 }
 type Budget = {
   id: string;
@@ -68,7 +71,7 @@ type Budget = {
   period: string;
   category?: Category;
 };
-type UserSettings = { id: string; monthlyCutoffDay: number };
+type UserSettings = { id: string; monthlyCutoffDay: number; fastProtocol?: string; fastEatStart?: string; fastAck?: string };
 type CreateCategory = (c: { name: string; icon: string; typeScope: "expense" | "income" | "both" }) => Promise<Category | null>;
 type AiItem = Awaited<ReturnType<typeof apiClient.parseAi>>["items"][number];
 
@@ -425,12 +428,14 @@ function App() {
 
   const fetchAll = async () => {
     try {
-      const [cats, transactions, bgs, settings] = await Promise.all([
+      const [cats, transactions, bgs, settings, fastRows] = await Promise.all([
         apiClient.getCategories(),
         apiClient.getTransactions(),
         apiClient.getBudgets(),
         apiClient.getUserSettings(),
+        apiClient.getFasts().catch(() => [] as Fast[]),
       ]);
+      setFasts(fastRows || []);
       setCategories(cats || []);
       setTxs(transactions || []);
       setBudgets(bgs || []);
@@ -467,10 +472,72 @@ function App() {
 
   const detailTx = txs.find((t) => t.id === detailId);
   const meal = useMemo(
-    () => mealContext(txs, categories, budgets, Number(userSettings.monthlyCutoffDay) || 1),
+    () =>
+      mealContext(txs, categories, budgets, Number(userSettings.monthlyCutoffDay) || 1, PROTOCOLS[userSettings.fastProtocol || ""]?.meals || 2),
     [txs, categories, budgets, userSettings],
   );
   const [prefill, setPrefill] = useState<Prefill | null>(null); // "Catat makan di sini" → QuickAdd
+
+  // ---- Intermittent fasting ----
+  const [fasts, setFasts] = useState<Fast[]>([]);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const fastOn = !!PROTOCOLS[userSettings.fastProtocol || ""] && userSettings.fastAck === "1";
+  const fastStatus: FastingStatus = fastOn
+    ? fastingStatus(new Date(nowTick), userSettings.fastProtocol!, userSettings.fastEatStart || "12:00", fasts)
+    : { kind: "off" };
+  const fastTarget = PROTOCOLS[userSettings.fastProtocol || ""]?.fast || 16;
+
+  // Eating window closed while the app was away → the overnight fast began at the window's end
+  const autoStarted = useRef("");
+  useEffect(() => {
+    if (!loaded || !fastOn) return;
+    const at = autoStartAt(new Date(nowTick), userSettings.fastProtocol!, userSettings.fastEatStart || "12:00", fasts);
+    if (!at || autoStarted.current === at.toISOString()) return;
+    autoStarted.current = at.toISOString();
+    apiClient
+      .startFast({ targetHours: fastTarget, start: at.toISOString() })
+      .then((f) => setFasts((prev) => (prev.some((x) => x.id === f.id) ? prev : [f, ...prev])))
+      .catch(() => {});
+  }, [loaded, fastOn, fasts, nowTick, userSettings]);
+
+  const startFastNow = async () => {
+    try {
+      const f = await apiClient.startFast({ targetHours: fastTarget });
+      setFasts((prev) => (prev.some((x) => x.id === f.id) ? prev : [f, ...prev]));
+      showToast("Puasa dimulai", "success");
+    } catch (error: any) {
+      showToast(error.message || "Gagal memulai puasa", "error");
+    }
+  };
+  const updateFastRow = async (patch: { start?: string; end?: string }) => {
+    const active = activeFast(fasts);
+    if (!active) return null;
+    const f = await apiClient.updateFast(active.id, patch);
+    setFasts((prev) => prev.map((x) => (x.id === f.id ? f : x)));
+    return f;
+  };
+  const endFastNow = async (reason = "") => {
+    try {
+      const f = await updateFastRow({ end: new Date().toISOString() });
+      if (f) showToast(`${reason}Puasa selesai: ${fmtDuration(new Date(f.end).getTime() - new Date(f.start).getTime())}`, "info");
+    } catch (error: any) {
+      showToast(error.message || "Gagal mengakhiri puasa", "error");
+    }
+  };
+  const saveFastSettings = async (patch: { fastProtocol: string; fastEatStart?: string; fastAck?: boolean }) => {
+    try {
+      if (!patch.fastProtocol && activeFast(fasts)) await endFastNow(); // don't leave a fast open when turning off
+      const saved = await apiClient.updateUserSettings(patch);
+      setUserSettings((prev) => ({ ...prev, ...saved }));
+      showToast(patch.fastProtocol ? "Pengaturan diet disimpan" : "Fitur diet dimatikan", "success");
+    } catch (error: any) {
+      showToast(error.message || "Gagal menyimpan pengaturan", "error");
+    }
+  };
 
   // Budget warnings for the current cut-off period (>= 80% of limit)
   const period = getCustomMonthRange(new Date(), Number(userSettings.monthlyCutoffDay) || 1);
@@ -547,6 +614,8 @@ function App() {
       txsRef.current = [data, ...txsRef.current]; // keep fresh for back-to-back saves
       showToast("Transaksi berhasil ditambahkan", "success");
       if (data.type === "expense") warnBudget(txsRef.current, data.categoryId);
+      if (data.type === "expense" && fastStatus.kind === "fasting" && meal.foodIds.includes(data.categoryId))
+        endFastNow("Makan tercatat. ");
     } catch (error: any) {
       showToast(error.message || "Gagal menambah transaksi", "error");
     }
@@ -628,6 +697,22 @@ function App() {
             meal={meal}
             prefill={prefill}
             onPrefillDone={() => setPrefill(null)}
+            fasting={{
+              settings: userSettings,
+              fasts,
+              status: fastStatus,
+              onSaveSettings: saveFastSettings,
+              onStart: startFastNow,
+              onEnd: () => endFastNow(),
+              onFixStart: async (iso: string) => {
+                try {
+                  await updateFastRow({ start: iso });
+                  showToast("Jam mulai puasa diperbarui", "success");
+                } catch (error: any) {
+                  showToast(error.message || "Gagal mengubah jam", "error");
+                }
+              },
+            }}
             onLogMeal={(p: Place) =>
               setPrefill({ amount: p.price || 0, note: p.menu ? `${p.name} — ${p.menu}` : p.name, categoryId: meal.foodCategoryId })
             }
@@ -850,6 +935,7 @@ function Home({
   prefill,
   onPrefillDone,
   onLogMeal,
+  fasting,
 }: {
   categories: Category[];
   todaysTx: Tx[];
@@ -867,6 +953,7 @@ function Home({
   prefill: Prefill | null;
   onPrefillDone: () => void;
   onLogMeal: (p: Place) => void;
+  fasting: React.ComponentProps<typeof FastingCard>;
 }) {
   return (
     <section className="py-6 space-y-6">
@@ -910,7 +997,15 @@ function Home({
           </ul>
         </button>
       )}
-      <FoodCard budget={meal.budget} recent={meal.recent} onLog={onLogMeal} />
+      <FastingCard {...fasting} />
+      {fasting.status.kind !== "fasting" && (
+        <FoodCard
+          budget={meal.budget}
+          recent={meal.recent}
+          onLog={onLogMeal}
+          mode={fasting.status.kind === "eating" && fasting.status.phase !== "tengah" ? fasting.status.phase : null}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3">
         <StatCard
           title="Pengeluaran Hari Ini"
