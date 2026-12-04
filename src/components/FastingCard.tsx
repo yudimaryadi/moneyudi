@@ -15,11 +15,21 @@ const addHours = (t: string, h: number) => {
 // <input type="datetime-local"> value in local time
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 
+// Groups flagged by healthdirect (Australian Gov.), Mass General Brigham and others
 const SAFETY = [
   'Sedang hamil atau menyusui',
-  'Punya diabetes atau rutin minum obat (mis. insulin, obat tekanan darah)',
+  'Punya diabetes, terutama tipe 1 atau memakai insulin (risiko gula darah terlalu rendah)',
+  'Rutin minum obat, mis. obat tekanan darah atau jantung',
+  'Punya penyakit jantung atau penyakit ginjal',
+  'Berat badan kurang (BMI di bawah 18,5) atau sedang kekurangan gizi',
   'Pernah atau sedang mengalami gangguan makan',
-  'Berusia di bawah 18 tahun',
+  'Berusia di bawah 18 tahun atau lansia',
+]
+
+const SOURCES = [
+  { label: 'healthdirect (Pemerintah Australia)', url: 'https://www.healthdirect.gov.au/healthy-living/food-and-nutrition/intermittent-fasting' },
+  { label: 'Mass General Brigham', url: 'https://www.massgeneralbrigham.org/en/health-wellness/pros-and-cons-of-intermittent-fasting' },
+  { label: 'Johns Hopkins Medicine', url: 'https://www.hopkinsmedicine.org/health/expert-qa/intermittent-fasting-what-is-it-and-how-does-it-work' },
 ]
 
 function Ring({ pct }: { pct: number }) {
@@ -151,7 +161,22 @@ export function FastingCard({
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 w-5 h-5 accent-emerald-600" />
             Saya tidak termasuk kondisi di atas, atau sudah berkonsultasi dengan dokter.
           </label>
-          <p className="mt-2 text-[11px] text-slate-500">MoneYudi hanya mencatat waktu puasa, bukan nasihat medis.</p>
+          <p className="mt-2 text-[11px] text-slate-500">
+            MoneYudi hanya mencatat waktu puasa, bukan nasihat medis. Penelitian menunjukkan diet ini membantu turun berat badan
+            sebanding dengan diet kalori biasa; data jangka panjangnya masih terbatas.
+          </p>
+          <details className="mt-2 text-xs text-slate-600">
+            <summary className="cursor-pointer font-medium text-emerald-700 py-1">Pelajari lebih lanjut</summary>
+            <ul className="mt-1 space-y-1.5 pl-1">
+              {SOURCES.map((s) => (
+                <li key={s.url}>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
+                    {s.label} ↗
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
         <div className="flex gap-2">
           <button onClick={() => setSetup(false)} className="h-11 px-4 rounded-xl border border-slate-200 text-slate-600 font-medium">
