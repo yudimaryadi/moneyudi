@@ -20,6 +20,10 @@ export async function DELETE(req: NextRequest) {
     await deleteUserRows(SHEETS.SETTINGS, userId);
     await ensureSheet(SHEETS.FASTS);
     await deleteUserRows(SHEETS.FASTS, userId);
+    for (const sheet of [SHEETS.PUSH, SHEETS.NOTIFS]) {
+      await ensureSheet(sheet);
+      await deleteUserRows(sheet, userId);
+    }
 
     const users = await getRows(SHEETS.USERS);
     const idx = users.findIndex(u => u.id === userId);

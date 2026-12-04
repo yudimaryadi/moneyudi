@@ -1,5 +1,5 @@
-/* MoneYudi SW v2 (push notifications) */
-const VERSION = 'v2';
+/* MoneYudi SW v3 (push + app badge) */
+const VERSION = 'v3';
 const CACHE_NAME = `moneyudi-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
 const ASSETS = [
@@ -26,6 +26,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
+
+  // Local dev: Next.js dev chunk names don't change between edits, so caching would serve
+  // stale code. Let the network handle everything (push still works).
+  if (['localhost', '127.0.0.1'].includes(self.location.hostname)) return;
 
   // Navigation requests → Network first, fallback cache → offline
   if (req.mode === 'navigate') {
@@ -71,13 +75,19 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data && event.data.text() }; }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'MoneYudi', {
-      body: data.body || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      tag: data.tag, // same tag replaces an older notification instead of stacking
-      data: { url: data.url || '/' },
-    })
+    Promise.all([
+      self.registration.showNotification(data.title || 'MoneYudi', {
+        body: data.body || '',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: data.tag, // same tag replaces an older notification instead of stacking
+        data: { url: data.url || '/' },
+      }),
+      // Unread count on the app icon (Badging API: iOS 16.4+ home-screen apps, Android, desktop)
+      typeof data.badge === 'number' && self.navigator.setAppBadge
+        ? self.navigator.setAppBadge(data.badge).catch(() => {})
+        : null,
+    ])
   );
 });
 

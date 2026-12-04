@@ -26,6 +26,7 @@ export const SHEETS = {
   SETTINGS: 'settings',
   FASTS: 'fasts',
   PUSH: 'push',
+  NOTIFS: 'notifs',
 };
 
 // Headers for each sheet
@@ -38,6 +39,8 @@ const HEADERS: Record<string, string[]> = {
   fasts: ['id', 'userId', 'start', 'end', 'targetHours', 'createdAt'],
   // One row per device subscription; lastSent = JSON {notificationKey: localDate} to avoid repeats
   push: ['id', 'userId', 'endpoint', 'p256dh', 'auth', 'tz', 'lastSent', 'createdAt'],
+  // In-app inbox. key = "<event>:<localDate>" (e.g. "open:2026-12-04") → one entry per event per user
+  notifs: ['id', 'userId', 'key', 'title', 'body', 'url', 'read', 'createdAt'],
 };
 
 // Create a sheet (with its header row) the first time it is used, for sheets added after
@@ -140,6 +143,22 @@ export async function updateRow(sheet: string, rowIndex: number, data: Record<st
     range: `${sheet}!A${sheetRow}`,
     valueInputOption: 'RAW',
     requestBody: { values: [row] },
+  });
+}
+
+/** Set one column in many rows with a single API call (rowIndex as returned by getRows). */
+export async function updateCells(sheet: string, column: string, rowIndexes: number[], value: string) {
+  if (!rowIndexes.length) return;
+  const col = HEADERS[sheet].indexOf(column);
+  if (col < 0 || col > 25) throw new Error(`Unknown column ${column}`);
+  const letter = String.fromCharCode(65 + col);
+  const sheets = await getSheets();
+  await sheets.spreadsheets.values.batchUpdate({
+    spreadsheetId: SPREADSHEET_ID,
+    requestBody: {
+      valueInputOption: 'RAW',
+      data: rowIndexes.map((i) => ({ range: `${sheet}!${letter}${i + 2}`, values: [[value]] })),
+    },
   });
 }
 

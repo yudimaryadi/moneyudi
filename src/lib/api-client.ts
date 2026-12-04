@@ -1,3 +1,4 @@
+export type Notif = { id: string; title: string; body: string; url: string; read: boolean; createdAt: string };
 export type Fast = { id: string; start: string; end: string; targetHours: string };
 
 const API_BASE_URL = '/api'
@@ -186,6 +187,15 @@ class ApiClient {
     return this.request('/user-settings');
   }
 
+  // In-app notification inbox
+  async getNotifs(): Promise<{ items: Notif[]; unread: number }> {
+    return this.request('/notifs');
+  }
+
+  async markNotifsRead(data: { all: true } | { ids: string[] }) {
+    return this.request('/notifs', { method: 'PATCH', body: JSON.stringify(data) });
+  }
+
   // Push notifications (this device)
   async subscribePush(subscription: PushSubscriptionJSON, tz: string) {
     return this.request('/push', { method: 'POST', body: JSON.stringify({ subscription, tz }) });
@@ -193,10 +203,6 @@ class ApiClient {
 
   async unsubscribePush(endpoint: string) {
     return this.request('/push', { method: 'DELETE', body: JSON.stringify({ endpoint }) });
-  }
-
-  async testPush(): Promise<{ sent: number }> {
-    return this.request('/push/test', { method: 'POST' });
   }
 
   // Intermittent fasting

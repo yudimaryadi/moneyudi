@@ -28,7 +28,7 @@ function configure() {
 }
 
 export type PushRow = Record<string, string>;
-export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+export type PushPayload = { title: string; body: string; url?: string; tag?: string; badge?: number }; // badge = unread count for the app icon
 
 /** Send one notification. Returns 'gone' when the subscription expired (should be deleted). */
 export async function sendPush(row: PushRow, payload: PushPayload): Promise<'ok' | 'gone' | 'error'> {
