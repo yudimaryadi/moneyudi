@@ -47,11 +47,11 @@ export function ToastContainer() {
         <div
           key={toast.id}
           className={`
-            sm:max-w-sm p-4 rounded-xl shadow-lg border backdrop-blur-sm
+            sm:max-w-sm p-4 rounded-2xl shadow-lg border backdrop-blur-xl backdrop-saturate-150
             animate-in slide-in-from-right-full duration-300
-            ${toast.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : ''}
-            ${toast.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' : ''}
-            ${toast.type === 'info' ? 'bg-blue-50 border-blue-200 text-blue-800' : ''}
+            ${toast.type === 'success' ? 'bg-green-50/80 border-green-200/70 text-green-800' : ''}
+            ${toast.type === 'error' ? 'bg-red-50/80 border-red-200/70 text-red-800' : ''}
+            ${toast.type === 'info' ? 'bg-blue-50/80 border-blue-200/70 text-blue-800' : ''}
           `}
         >
           <div className="flex items-start gap-3">

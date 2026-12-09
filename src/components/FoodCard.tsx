@@ -109,7 +109,7 @@ export function FoodCard({
     mode === 'buka' ? 'Mau buka puasa pakai apa?' : mode === 'akhir' ? 'Makan terakhir sebelum puasa' : slot === 'siang' ? 'Mau makan apa siang ini?' : 'Mau makan apa sore ini?'
 
   return (
-    <section aria-labelledby="food-title" className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-5">
+    <section aria-labelledby="food-title" className="glass rounded-3xl p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <span className="grid place-items-center w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-xl flex-shrink-0" aria-hidden="true">
           🍽️
@@ -133,9 +133,9 @@ export function FoodCard({
         <button
           onClick={() => search()}
           disabled={busy}
-          className="mt-4 w-full h-11 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73] disabled:opacity-60 flex items-center justify-center gap-2"
+          className="mt-4 w-full h-11 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95 disabled:opacity-60 flex items-center justify-center gap-2"
         >
-          {busy && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
+          {busy && <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />}
           {status === 'locating' ? 'Mencari lokasimu…' : status === 'loading' ? 'Mencari tempat makan…' : '📍 Cari dekat saya'}
         </button>
       )}
@@ -161,12 +161,12 @@ export function FoodCard({
                     <span className="flex-shrink-0 text-right">
                       <span
                         className={`inline-block rounded-lg px-2 py-1 text-xs font-semibold tabular-nums ${
-                          overBy(p) ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-50 text-emerald-700'
+                          overBy(p) ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-green-50 text-green-700'
                         }`}
                       >
                         ±{fmtK(p.price)}
                       </span>
-                      <span className={`block mt-0.5 text-[10px] font-medium ${overBy(p) ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700'}`}>
+                      <span className={`block mt-0.5 text-[10px] font-medium ${overBy(p) ? 'text-amber-700 dark:text-amber-400' : 'text-green-700'}`}>
                         {overBy(p) ? `+${fmtK(overBy(p))} dari budget` : budget.perMeal !== null ? 'Masuk budget' : ''}
                       </span>
                       <span className="block text-[10px] text-slate-400">perkiraan</span>
@@ -189,7 +189,7 @@ export function FoodCard({
                   </a>
                   <button
                     onClick={() => onLog(p)}
-                    className="flex-1 h-10 rounded-lg bg-[#11b981] text-white text-sm font-semibold hover:bg-[#0f9f73]"
+                    className="flex-1 h-10 rounded-lg bg-brand text-on-brand text-sm font-semibold hover:brightness-95"
                   >
                     Catat makan di sini
                   </button>

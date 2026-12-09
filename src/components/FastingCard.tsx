@@ -46,7 +46,7 @@ function Ring({ pct }: { pct: number }) {
         fill="none"
         strokeWidth="10"
         strokeLinecap="round"
-        stroke="#11b981"
+        className="stroke-brand"
         strokeDasharray={c}
         strokeDashoffset={c * (1 - Math.min(1, pct))}
         style={{ transition: 'stroke-dashoffset .6s ease' }}
@@ -102,7 +102,7 @@ export function FastingCard({
     return (
       <button
         onClick={() => setSetup(true)}
-        className="w-full flex items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-4 text-left hover:bg-slate-50"
+        className="w-full flex items-center gap-3 glass rounded-3xl p-4 text-left hover:bg-slate-50"
       >
         <span className="grid place-items-center w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-500/20 text-xl" aria-hidden="true">
           🌙
@@ -119,7 +119,7 @@ export function FastingCard({
   if (setup) {
     const p = PROTOCOLS[protocol]
     return (
-      <section aria-labelledby="fast-setup" className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-5 space-y-4">
+      <section aria-labelledby="fast-setup" className="glass rounded-3xl p-4 sm:p-5 space-y-4">
         <h2 id="fast-setup" className="font-semibold text-slate-800">
           Atur diet intermiten
         </h2>
@@ -133,7 +133,7 @@ export function FastingCard({
                 aria-checked={protocol === key}
                 onClick={() => setProtocol(key)}
                 className={`rounded-xl border px-2 py-2 text-center transition-colors ${
-                  protocol === key ? 'border-[#11b981] bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-700'
+                  protocol === key ? 'border-brand bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-700'
                 }`}
               >
                 <span className="block font-semibold">{v.label}</span>
@@ -191,7 +191,7 @@ export function FastingCard({
                 setSetup(false)
               })
             }
-            className="flex-1 h-11 rounded-xl bg-[#11b981] text-white font-semibold disabled:opacity-50"
+            className="flex-1 h-11 rounded-xl bg-brand text-on-brand font-semibold disabled:opacity-50"
           >
             {busy ? 'Menyimpan…' : enabled ? 'Simpan' : 'Mulai diet'}
           </button>
@@ -221,7 +221,7 @@ export function FastingCard({
   const st = streak(new Date(), fasts)
 
   return (
-    <section aria-labelledby="fast-title" className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-5">
+    <section aria-labelledby="fast-title" className="glass rounded-3xl p-4 sm:p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 id="fast-title" className="font-semibold text-slate-800">
           🌙 Diet {p.label}
@@ -245,7 +245,7 @@ export function FastingCard({
           <div className="flex-1 min-w-0 space-y-2">
             <p className="text-sm text-slate-700" aria-live="polite">
               {status.elapsedMs >= status.targetMs ? (
-                <span className="font-semibold text-emerald-600">Target tercapai! Boleh buka puasa.</span>
+                <span className="font-semibold text-green-600">Target tercapai! Boleh buka puasa.</span>
               ) : (
                 <>
                   Puasa · selesai <span className="font-semibold tabular-nums">{hhmm(status.endsAt)}</span>
@@ -260,7 +260,7 @@ export function FastingCard({
                 (status.elapsedMs >= status.targetMs || confirm(`Belum ${Math.round(status.targetMs / 3600_000)} jam. Akhiri puasa sekarang?`)) &&
                 run(onEnd)
               }
-              className="w-full h-10 rounded-xl bg-[#11b981] text-white text-sm font-semibold disabled:opacity-50"
+              className="w-full h-10 rounded-xl bg-brand text-on-brand text-sm font-semibold disabled:opacity-50"
             >
               Akhiri puasa
             </button>
@@ -323,7 +323,7 @@ export function FastingCard({
           <p className="text-sm text-slate-700">
             Puasa belum berjalan. Jendela makan berikutnya {hhmm(status.nextStart)}.
           </p>
-          <button disabled={busy} onClick={() => run(onStart)} className="w-full h-10 rounded-xl bg-[#11b981] text-white text-sm font-semibold disabled:opacity-50">
+          <button disabled={busy} onClick={() => run(onStart)} className="w-full h-10 rounded-xl bg-brand text-on-brand text-sm font-semibold disabled:opacity-50">
             Mulai puasa sekarang
           </button>
         </div>

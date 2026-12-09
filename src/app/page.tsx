@@ -8,7 +8,7 @@ import { FoodCard, type MealBudget, type Place } from "../components/FoodCard";
 import { FastingCard } from "../components/FastingCard";
 import { NotifBell, NotifInbox } from "../components/NotifInbox";
 import { PROTOCOLS, fastingStatus, autoStartAt, activeFast, fmtDuration, type FastingStatus } from "../lib/fasting";
-import type { Fast, Notif } from "../lib/api-client";
+import type { Fast, Notif, AiAction } from "../lib/api-client";
 
 type Category = {
   id: string;
@@ -153,9 +153,9 @@ export default function Page() {
 
   if (loading)
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-surface to-blue-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-[#11b981] rounded-2xl flex items-center justify-center shadow-lg">
+          <div className="w-16 h-16 mx-auto mb-4 bg-brand rounded-2xl flex items-center justify-center shadow-lg">
             <img
               src="/icon-256.png"
               alt="Logo MoneYudi"
@@ -205,10 +205,10 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-surface to-blue-50 flex items-center justify-center p-6">
+    <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="w-20 h-20 mx-auto mb-4 bg-[#11b981] rounded-2xl flex items-center justify-center shadow-lg">
+          <div className="w-20 h-20 mx-auto mb-4 bg-brand rounded-2xl flex items-center justify-center shadow-lg">
             <img src="/icon-256.png" alt="Logo" className="w-12 h-12" />
           </div>
           <h1 className="text-3xl font-bold mb-2">
@@ -218,7 +218,7 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
           <p className="text-slate-600">Kelola keuangan dengan mudah</p>
         </div>
 
-        <div className="bg-surface/90 backdrop-blur-sm border border-slate-200/50 rounded-3xl p-8 shadow-xl">
+        <div className="glass-strong rounded-[2rem] p-8">
           <div className="space-y-6">
             <div className="text-center">
               <div className="inline-flex rounded-lg bg-slate-100 p-1">
@@ -252,7 +252,7 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Nama lengkap"
-                    className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 focus:border-[#11b981] focus:outline-none transition-colors duration-200 bg-surface"
+                    className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 focus:border-brand focus:outline-none transition-colors duration-200 bg-surface"
                     disabled={loading}
                   />
                 </div>
@@ -267,7 +267,7 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@email.com"
-                  className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 focus:border-[#11b981] focus:outline-none transition-colors duration-200 bg-surface"
+                  className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 focus:border-brand focus:outline-none transition-colors duration-200 bg-surface"
                   disabled={loading}
                 />
               </div>
@@ -281,7 +281,7 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password (min 6 karakter)"
-                  className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 focus:border-[#11b981] focus:outline-none transition-colors duration-200 bg-surface"
+                  className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 focus:border-brand focus:outline-none transition-colors duration-200 bg-surface"
                   disabled={loading}
                   onKeyDown={(e) => e.key === "Enter" && handleAuth()}
                 />
@@ -290,11 +290,11 @@ function AuthScreen({ setUser }: { setUser: (u: any) => void }) {
               <button
                 onClick={handleAuth}
                 disabled={loading}
-                className="w-full bg-[#11b981] text-white rounded-2xl py-3 px-4 font-semibold hover:bg-[#0f9f73] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
+                className="w-full bg-brand text-on-brand rounded-2xl py-3 px-4 font-semibold hover:brightness-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     {isLogin ? "Masuk..." : "Daftar..."}
                   </>
                 ) : isLogin ? (
@@ -329,7 +329,7 @@ function TabSkeleton({ tab }: { tab: string }) {
         <Sk className="h-4 w-20" />
       </div>
     ));
-  const card = (children: React.ReactNode) => <div className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-6">{children}</div>;
+  const card = (children: React.ReactNode) => <div className="glass rounded-3xl p-4 sm:p-6">{children}</div>;
   return (
     <div className="py-6 space-y-6" role="status" aria-label="Memuat">
       {tab === "home" && (
@@ -673,6 +673,36 @@ function App() {
     }
   };
 
+  // Runs an action the AI proposed, only after the user tapped "Terapkan"
+  const runAiAction = async (a: AiAction): Promise<boolean> => {
+    try {
+      if (a.type === "set_budget") {
+        const id = a.categoryId || categories.find((c) => c.name.toLowerCase() === (a.name || "").toLowerCase())?.id;
+        if (!id) {
+          showToast(`Tambahkan kategori ${a.name} dulu (tombol di atas)`, "info");
+          return false;
+        }
+        await upsertBudget(id, a.amount);
+      } else if (a.type === "add_category") {
+        if (!(await createCategory({ name: a.name, icon: a.icon, typeScope: a.typeScope }))) return false;
+      } else if (a.type === "set_cutoff") {
+        const saved = await apiClient.updateUserSettings({ monthlyCutoffDay: a.day });
+        setUserSettings((prev) => ({ ...prev, ...saved }));
+        showToast(`Cut-off diubah ke tanggal ${a.day}`, "success");
+      } else if (a.type === "set_diet") {
+        if (userSettings.fastAck !== "1") {
+          showToast("Aktifkan diet dulu lewat kartu Diet (perlu cek keamanan)", "info");
+          return false;
+        }
+        await saveFastSettings({ fastProtocol: a.protocol, fastEatStart: a.eatStart });
+      }
+      return true;
+    } catch (error: any) {
+      showToast(error.message || "Gagal menerapkan", "error");
+      return false;
+    }
+  };
+
   const upsertBudget = async (categoryId: string, amount: number) => {
     try {
       const existing = budgets.find((b) => b.categoryId === categoryId);
@@ -710,7 +740,7 @@ function App() {
           }}
         />
       )}
-      <main className="relative mx-auto max-w-3xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-12" aria-busy={!loaded || isPending}>
+      <main className="relative mx-auto max-w-3xl px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-12" aria-busy={!loaded || isPending}>
         {!loaded ? (
           <TabSkeleton tab={navTab} />
         ) : (
@@ -720,6 +750,7 @@ function App() {
             <TabSkeleton tab={navTab} />
           </div>
         )}
+        <div key={tab} className="tab-enter">
         {tab === "home" && (
           <Home
             categories={categories}
@@ -734,6 +765,7 @@ function App() {
             receipt={receipt}
             onReceiptDone={() => setReceipt(null)}
             onCreateCategory={createCategory}
+            onAiAction={runAiAction}
             meal={meal}
             prefill={prefill}
             onPrefillDone={() => setPrefill(null)}
@@ -785,6 +817,7 @@ function App() {
             transactions={txs}
           />
         )}
+        </div>
         </>
         )}
       </main>
@@ -838,7 +871,7 @@ function useTheme() {
   const toggle = () => {
     const next = !dark;
     document.documentElement.classList.toggle("dark", next);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next ? "#0b1120" : "#ffffff");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next ? "#000000" : "#F2F2F7");
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
     } catch {}
@@ -866,6 +899,21 @@ const NAV = [
   { id: "settings", label: "Pengaturan", icon: "settings" },
 ] as const;
 
+function useSquish(dep: unknown) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    ref.current?.animate(
+      [{ transform: "scale(1, 1)" }, { transform: "scale(1.22, 0.84)", offset: 0.35 }, { transform: "scale(0.96, 1.04)", offset: 0.7 }, { transform: "scale(1, 1)" }],
+      { duration: 520, easing: "ease-out" }
+    );
+  }, [dep]);
+  return ref;
+}
+const SLIDE = "transform 0.5s cubic-bezier(0.34, 1.3, 0.64, 1), width 0.5s cubic-bezier(0.34, 1.3, 0.64, 1)";
+
 function Header({ tab, setTab, unread, onOpenInbox }: { tab: any; setTab: any; unread: number; onOpenInbox: () => void }) {
   const { dark, toggle } = useTheme();
   const logout = () => {
@@ -873,19 +921,36 @@ function Header({ tab, setTab, unread, onOpenInbox }: { tab: any; setTab: any; u
     window.location.reload();
   };
   const iconBtn = "grid place-items-center w-11 h-11 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors";
+  const navRef = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const squish = useSquish(tab);
+  useEffect(() => {
+    const place = () => {
+      const el = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [tab]);
 
   return (
-    <header className="sticky top-0 z-20 backdrop-blur bg-surface/80 border-b border-slate-200 pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-20 glass-bar pt-[env(safe-area-inset-top)]">
       <div className="mx-auto max-w-3xl px-4 h-16 flex items-center justify-between gap-2">
         <Logo />
-        <nav className="hidden sm:flex items-center gap-1 text-sm" aria-label="Navigasi utama">
+        <nav ref={navRef} className="relative hidden sm:flex items-center gap-1 text-sm" aria-label="Navigasi utama">
+          {pill && (
+            <span aria-hidden className="absolute left-0 inset-y-0" style={{ width: pill.w, transform: `translateX(${pill.x}px)`, transition: SLIDE }}>
+              <span ref={squish} className="block h-full rounded-full bg-brand" />
+            </span>
+          )}
           {NAV.map((x) => (
             <button
               key={x.id}
               onClick={() => setTab(x.id)}
               aria-current={tab === x.id ? "page" : undefined}
-              className={`px-4 py-2 rounded-full transition-colors duration-200 font-medium ${
-                tab === x.id ? "bg-[#11b981] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-800"
+              className={`relative px-4 py-2 rounded-full transition-colors duration-200 font-medium ${
+                tab === x.id ? "text-on-brand" : "text-slate-600 hover:bg-slate-100/60 hover:text-slate-800"
               }`}
             >
               {x.label}
@@ -907,6 +972,9 @@ function Header({ tab, setTab, unread, onOpenInbox }: { tab: any; setTab: any; u
 }
 
 function TabBar({ tab, setTab, onReceipt }: { tab: any; setTab: any; onReceipt: (f: File) => void }) {
+  const idx = NAV.findIndex((x) => x.id === tab);
+  const col = idx < 2 ? idx : idx + 1;
+  const squish = useSquish(tab);
   const item = (x: (typeof NAV)[number]) => {
     const active = tab === x.id;
     return (
@@ -914,11 +982,11 @@ function TabBar({ tab, setTab, onReceipt }: { tab: any; setTab: any; onReceipt: 
         key={x.id}
         onClick={() => setTab(x.id)}
         aria-current={active ? "page" : undefined}
-        className={`flex flex-col items-center justify-center gap-1 h-16 text-[11px] font-medium transition-colors ${
-          active ? "text-emerald-600" : "text-slate-500 active:bg-slate-100"
+        className={`relative flex flex-col items-center justify-center gap-1 h-16 text-[11px] font-medium transition-colors duration-300 ${
+          active ? "text-slate-900 font-semibold" : "text-slate-500"
         }`}
       >
-        <span className={`grid place-items-center w-12 h-7 rounded-full transition-colors ${active ? "bg-emerald-100" : ""}`}>
+        <span className="grid place-items-center w-12 h-7">
           <Icon name={x.icon} />
         </span>
         {x.label}
@@ -928,21 +996,25 @@ function TabBar({ tab, setTab, onReceipt }: { tab: any; setTab: any; onReceipt: 
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed inset-x-0 bottom-0 z-20 sm:hidden bg-surface/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 sm:hidden glass-strong rounded-[1.75rem]"
     >
-      <div className="grid grid-cols-5">
+      {idx >= 0 && (
+        <span aria-hidden className="absolute inset-y-1 left-0 w-1/5" style={{ transform: `translateX(${col * 100}%)`, transition: SLIDE }}>
+          <span ref={squish} className="block h-full mx-0.5 rounded-[1.4rem] bg-brand" />
+        </span>
+      )}
+      <div className="relative grid grid-cols-5">
         {NAV.slice(0, 2).map(item)}
-        {/* Raised quick action: opens the rear camera straight to receipt scanning */}
+        {/* Raised quick action: receipt from camera or photo library (no `capture`, so iOS offers both) */}
         <div className="flex flex-col items-center justify-end h-16 pb-1.5">
           <label
-            aria-label="Foto struk"
-            className="-mt-7 grid place-items-center w-14 h-14 rounded-full bg-[#11b981] text-white shadow-lg shadow-emerald-500/30 ring-4 ring-app active:scale-95 transition-transform cursor-pointer"
+            aria-label="Foto atau pilih struk dari galeri"
+            className="-mt-7 grid place-items-center w-14 h-14 rounded-full bg-brand text-on-brand shadow-lg shadow-emerald-500/30 ring-4 ring-white/70 dark:ring-white/10 active:scale-95 transition-transform cursor-pointer"
           >
             <Icon name="camera" className="w-6 h-6" />
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -972,6 +1044,7 @@ function Home({
   receipt,
   onReceiptDone,
   onCreateCategory,
+  onAiAction,
   meal,
   prefill,
   onPrefillDone,
@@ -990,6 +1063,7 @@ function Home({
   receipt: File | null;
   onReceiptDone: () => void;
   onCreateCategory: CreateCategory;
+  onAiAction: (a: AiAction) => Promise<boolean>;
   meal: { budget: MealBudget; recent: string[] };
   prefill: Prefill | null;
   onPrefillDone: () => void;
@@ -1004,13 +1078,14 @@ function Home({
         receipt={receipt}
         onReceiptDone={onReceiptDone}
         onCreateCategory={onCreateCategory}
+        onAiAction={onAiAction}
         prefill={prefill}
         onPrefillDone={onPrefillDone}
       />
       {budgetAlerts.length > 0 && (
         <button
           onClick={onOpenBudgets}
-          className="w-full text-left rounded-2xl border border-red-200 bg-red-50 p-4 hover:opacity-90 transition-opacity"
+          className="w-full text-left glass rounded-3xl bg-red-50/60 border-red-200/70 p-4 hover:opacity-90 transition-opacity"
         >
           <div className="flex items-center justify-between mb-3">
             <span className="font-semibold text-red-800">Peringatan anggaran</span>
@@ -1095,6 +1170,7 @@ function QuickAdd({
   receipt,
   onReceiptDone,
   onCreateCategory,
+  onAiAction,
   prefill,
   onPrefillDone,
 }: {
@@ -1103,6 +1179,7 @@ function QuickAdd({
   receipt: File | null;
   onReceiptDone: () => void;
   onCreateCategory: CreateCategory;
+  onAiAction: (a: AiAction) => Promise<boolean>;
   prefill: Prefill | null;
   onPrefillDone: () => void;
 }) {
@@ -1188,11 +1265,22 @@ function QuickAdd({
   const [listening, setListening] = useState(false);
   const noteOf = (r: AiItem) => (r.description ? `${r.title} — ${r.description}` : r.title);
 
+  // AI answer to a question/command, shown in the AI card; done = indexes of actions already applied
+  const [answer, setAnswer] = useState<{ question: string; answer: string; actions: AiAction[]; done: number[] } | null>(null);
+  const [applying, setApplying] = useState<number | null>(null);
+
   const parseAi = async (payload: { text?: string; image?: string; mimeType?: string } = { text: aiText }) => {
     if ((!payload.text?.trim() && !payload.image) || aiLoading) return;
     setAiLoading(true);
     try {
-      const { items } = await apiClient.parseAi(payload);
+      const { items, intent } = await apiClient.parseAi(payload);
+      if (intent === "pertanyaan" || intent === "perintah") {
+        const q = payload.text!.trim();
+        const r = await apiClient.askAi(q, Intl.DateTimeFormat().resolvedOptions().timeZone);
+        setAiText("");
+        setAnswer({ question: q, ...r, done: [] });
+        return;
+      }
       setAiText("");
       if (items.length > 1) {
         setDrafts(items); // banyak transaksi → tampilkan daftar untuk dicek
@@ -1343,21 +1431,21 @@ function QuickAdd({
   );
 
   const field =
-    "w-full rounded-xl border border-slate-200 bg-surface px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#11b981]/40 focus:border-[#11b981] transition-colors disabled:opacity-60";
+    "w-full rounded-xl border border-slate-200 bg-surface px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors disabled:opacity-60";
   const label = "block text-sm font-medium text-slate-600 mb-1.5";
   const chip =
     "inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-surface text-sm font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer";
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby="ai-title" className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-surface p-4 sm:p-5">
+      <section aria-labelledby="ai-title" className="glass rounded-3xl bg-emerald-50/50 border-emerald-200/60 p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
-          <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#11b981] text-white">
+          <span className="grid place-items-center w-8 h-8 rounded-lg bg-brand text-on-brand">
             <Icon name="sparkles" className="w-4 h-4" />
           </span>
           <div>
-            <h2 id="ai-title" className="font-semibold text-slate-800 leading-tight">Catat cepat pakai AI</h2>
-            <p className="text-xs text-slate-500">Ketik, ucapkan, atau foto struk</p>
+            <h2 id="ai-title" className="font-semibold text-slate-800 leading-tight">Tanya &amp; catat pakai AI</h2>
+            <p className="text-xs text-slate-500">Catat transaksi, tanya laporan, atau atur anggaran</p>
           </div>
         </div>
         <label htmlFor="ai-text" className="sr-only">Teks transaksi</label>
@@ -1373,7 +1461,7 @@ function QuickAdd({
             }
           }}
           enterKeyHint="send"
-          placeholder={listening ? "Mendengarkan… ketuk Stop jika selesai" : "Contoh: nasi padang 25rb, kopi 15k, parkir 2000"}
+          placeholder={listening ? "Mendengarkan… ketuk Stop jika selesai" : "Contoh: nasi padang 25rb, atau tanya: berapa pengeluaranku hari ini?"}
           className={`${field} resize-none leading-relaxed`}
           disabled={aiLoading}
         />
@@ -1413,11 +1501,11 @@ function QuickAdd({
           <button
             onClick={() => parseAi()}
             disabled={aiLoading || !aiText.trim()}
-            className="ml-auto inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73] active:bg-[#0d8a65] transition-colors disabled:opacity-50"
+            className="ml-auto inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95 active:brightness-90 transition-colors disabled:opacity-50"
           >
             {aiLoading ? (
               <>
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 <span className="sr-only sm:not-sr-only">Memproses</span>
               </>
             ) : (
@@ -1426,6 +1514,43 @@ function QuickAdd({
           </button>
         </div>
         <p aria-live="polite" className="sr-only">{aiLoading ? "AI sedang memproses" : ""}</p>
+
+        {answer && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-surface p-3" aria-live="polite">
+            <div className="flex items-start gap-2">
+              <p className="flex-1 text-xs text-slate-500 italic">"{answer.question}"</p>
+              <button onClick={() => setAnswer(null)} aria-label="Tutup jawaban" className="grid place-items-center w-8 h-8 -mt-1 -mr-1 rounded-lg text-slate-400 hover:bg-slate-100">
+                <Icon name="x" className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-sm text-slate-800 whitespace-pre-line">{answer.answer}</p>
+            {answer.actions.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {answer.actions.map((a, i) => {
+                  const done = answer.done.includes(i);
+                  return (
+                    <button
+                      key={i}
+                      disabled={done || applying !== null}
+                      onClick={async () => {
+                        setApplying(i);
+                        const ok = await onAiAction(a);
+                        setApplying(null);
+                        if (ok) setAnswer((prev) => (prev ? { ...prev, done: [...prev.done, i] } : prev));
+                      }}
+                      className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-sm font-medium flex items-center justify-between gap-2 ${
+                        done ? "bg-emerald-50 text-emerald-700" : "bg-brand text-on-brand hover:brightness-95 disabled:opacity-60"
+                      }`}
+                    >
+                      <span>{a.label}</span>
+                      <span className="flex-shrink-0 text-xs font-semibold">{done ? "✓ Diterapkan" : applying === i ? "…" : "Terapkan"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {drafts.length > 0 && (
           <div className="mt-4 rounded-xl border border-slate-200 bg-surface">
@@ -1472,7 +1597,7 @@ function QuickAdd({
               <button onClick={() => setDrafts([])} disabled={loading} className="h-11 px-4 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 disabled:opacity-50">
                 Batal
               </button>
-              <button onClick={saveDrafts} disabled={loading} className="flex-1 h-11 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73] disabled:opacity-50">
+              <button onClick={saveDrafts} disabled={loading} className="flex-1 h-11 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95 disabled:opacity-50">
                 {loading ? "Menyimpan…" : `Simpan semua · ${fmt(drafts.reduce((a, d) => a + d.amount, 0))}`}
               </button>
             </div>
@@ -1480,7 +1605,7 @@ function QuickAdd({
         )}
       </section>
 
-      <section ref={formRef} aria-labelledby="manual-title" className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-5 scroll-mt-20">
+      <section ref={formRef} aria-labelledby="manual-title" className="glass rounded-3xl p-4 sm:p-5 scroll-mt-20">
         <h2 id="manual-title" className="font-semibold text-slate-800 mb-3">Isi manual</h2>
         <div role="radiogroup" aria-label="Jenis transaksi" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 mb-4">
           {([
@@ -1568,7 +1693,7 @@ function QuickAdd({
                   }
                 }}
                 disabled={creatingCat || loading}
-                className="flex-shrink-0 h-10 px-3 rounded-lg bg-[#11b981] text-white text-sm font-semibold hover:bg-[#0f9f73] disabled:opacity-50"
+                className="flex-shrink-0 h-10 px-3 rounded-lg bg-brand text-on-brand text-sm font-semibold hover:brightness-95 disabled:opacity-50"
               >
                 {creatingCat ? "…" : "+ Tambah & pakai"}
               </button>
@@ -1622,11 +1747,11 @@ function QuickAdd({
           <button
             onClick={add}
             disabled={loading}
-            className="flex-1 h-12 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73] active:bg-[#0d8a65] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="flex-1 h-12 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95 active:brightness-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {loading ? (
               <>
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 Menyimpan…
               </>
             ) : (
@@ -1649,7 +1774,7 @@ function StatCard({
   subtitle?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-6">
+    <div className="glass rounded-3xl p-4 sm:p-6">
       <div className="text-sm text-slate-500 font-medium">{title}</div>
       <div className="text-lg sm:text-2xl font-bold mt-1 text-slate-800 tabular-nums">{value}</div>
       {subtitle && <div className="text-sm text-slate-500 mt-1">{subtitle}</div>}
@@ -1761,14 +1886,14 @@ function DetailList({ details }: { details: Detail[] }) {
             <div className="text-slate-800 break-words">
               {d.name}
               {!!d.discount && (
-                <span className="ml-1.5 align-middle inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-700">
+                <span className="ml-1.5 align-middle inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-green-100 text-green-700">
                   Diskon
                 </span>
               )}
             </div>
             <div className="text-xs text-slate-500 tabular-nums">
               {d.qty} × {fmt(d.price)}
-              {!!d.discount && <span className="text-emerald-600"> · hemat {fmt(d.discount)}</span>}
+              {!!d.discount && <span className="text-green-600"> · hemat {fmt(d.discount)}</span>}
             </div>
           </div>
           <div className="text-right whitespace-nowrap tabular-nums">
@@ -1777,12 +1902,12 @@ function DetailList({ details }: { details: Detail[] }) {
                 {fmt(d.qty * d.price)}
               </div>
             )}
-            <div className={`font-medium ${d.discount ? "text-emerald-600" : "text-slate-800"}`}>{fmt(lineTotal(d))}</div>
+            <div className={`font-medium ${d.discount ? "text-green-600" : "text-slate-800"}`}>{fmt(lineTotal(d))}</div>
           </div>
         </li>
       ))}
       {saved > 0 && (
-        <li className="flex justify-between px-4 py-2.5 text-emerald-600">
+        <li className="flex justify-between px-4 py-2.5 text-green-600">
           <span>Total hemat</span>
           <span className="tabular-nums font-medium">−{fmt(saved)}</span>
         </li>
@@ -1869,7 +1994,7 @@ function TxDetail({
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="tx-detail-title">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
-      <div className="relative w-full sm:max-w-md max-h-[88vh] overflow-y-auto bg-surface rounded-t-3xl sm:rounded-2xl shadow-xl pb-[env(safe-area-inset-bottom)]">
+      <div className="relative w-full sm:max-w-md max-h-[88vh] overflow-y-auto glass-strong rounded-t-[2rem] sm:rounded-3xl pb-[env(safe-area-inset-bottom)]">
         <div className="sticky top-0 bg-surface/95 backdrop-blur flex items-center justify-between px-4 pt-3 pb-2 border-b border-slate-100">
           <span className="mx-auto sm:hidden absolute left-1/2 -translate-x-1/2 top-1.5 w-10 h-1 rounded-full bg-slate-300" aria-hidden="true" />
           <h2 id="tx-detail-title" className="font-semibold text-slate-800 pt-2">{editing ? "Edit transaksi" : "Detail transaksi"}</h2>
@@ -1911,7 +2036,7 @@ function TxDetail({
                   inputMode="numeric"
                   value={draft.amount ? draft.amount.toLocaleString("id-ID") : ""}
                   onChange={(e) => setDraft({ ...draft, amount: Number(e.target.value.replace(/[^\d]/g, "")) || 0 })}
-                  className="w-full rounded-xl border border-slate-200 pl-11 pr-4 py-3 text-xl font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+                  className="w-full rounded-xl border border-slate-200 pl-11 pr-4 py-3 text-xl font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/40"
                 />
               </div>
             </div>
@@ -1921,7 +2046,7 @@ function TxDetail({
                 id="ed-cat"
                 value={draft.categoryId}
                 onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-brand/40"
               >
                 {draftCats.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1941,7 +2066,7 @@ function TxDetail({
                 rows={2}
                 value={draft.note}
                 onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base resize-none focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base resize-none focus:outline-none focus:ring-2 focus:ring-brand/40"
               />
             </div>
           </div>
@@ -1987,7 +2112,7 @@ function TxDetail({
               <button onClick={() => setEditing(false)} disabled={saving} className="h-12 px-5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 disabled:opacity-50">
                 Batal
               </button>
-              <button onClick={save} disabled={saving} className="flex-1 h-12 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73] disabled:opacity-50">
+              <button onClick={save} disabled={saving} className="flex-1 h-12 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95 disabled:opacity-50">
                 {saving ? "Menyimpan…" : "Simpan perubahan"}
               </button>
             </>
@@ -2004,7 +2129,7 @@ function TxDetail({
               </button>
               <button
                 onClick={() => setEditing(true)}
-                className="flex-1 h-12 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73] flex items-center justify-center gap-2"
+                className="flex-1 h-12 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95 flex items-center justify-center gap-2"
               >
                 <Icon name="pencil" className="w-4 h-4" />
                 Edit
@@ -2018,8 +2143,9 @@ function TxDetail({
 }
 
 const PIE_COLORS = [
-  "#11b981", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6",
-  "#ec4899", "#14b8a6", "#f97316", "#06b6d4", "#84cc16",
+  // iOS system colours: green, orange, red, purple, blue, pink, teal, yellow, indigo, mint
+  "#34C759", "#FF9500", "#FF3B30", "#AF52DE", "#007AFF",
+  "#FF2D55", "#30B0C7", "#FFCC00", "#5856D6", "#00C7BE",
 ];
 
 // Spending change badge: up = red (spent more), down = green
@@ -2346,14 +2472,14 @@ function Reports({
               aria-label="Dari tanggal"
               value={listFrom}
               onChange={(e) => setListFrom(e.target.value)}
-              className="w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
             <input
               type="date"
               aria-label="Sampai tanggal"
               value={listTo}
               onChange={(e) => setListTo(e.target.value)}
-              className="w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
           <div className="relative">
@@ -2363,7 +2489,7 @@ function Reports({
               placeholder="Cari catatan, kategori, nominal"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-slate-200 bg-surface text-base sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+              className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-slate-200 bg-surface text-base sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
             <Icon name="search" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             {searchQuery && (
@@ -2388,9 +2514,9 @@ function Reports({
             <div className="text-xs text-red-500 font-medium">Pengeluaran</div>
             <div className="text-base font-bold text-red-600">{fmt(totalExpense)}</div>
           </div>
-          <div className="rounded-xl bg-emerald-50 px-4 py-3">
-            <div className="text-xs text-emerald-600 font-medium">Pemasukan</div>
-            <div className="text-base font-bold text-emerald-600">{fmt(totalIncome)}</div>
+          <div className="rounded-xl bg-green-50 px-4 py-3">
+            <div className="text-xs text-green-600 font-medium">Pemasukan</div>
+            <div className="text-base font-bold text-green-600">{fmt(totalIncome)}</div>
           </div>
         </div>
         {filteredTxs.length === 0 ? (
@@ -2508,9 +2634,9 @@ function BudgetAdvisor({
   };
 
   return (
-    <section aria-labelledby="advisor-title" className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-surface p-4 sm:p-5">
+    <section aria-labelledby="advisor-title" className="glass rounded-3xl bg-emerald-50/50 border-emerald-200/60 p-4 sm:p-5">
       <div className="flex items-start gap-2 mb-1">
-        <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#11b981] text-white flex-shrink-0">
+        <span className="grid place-items-center w-8 h-8 rounded-lg bg-brand text-on-brand flex-shrink-0">
           <Icon name="chart" className="w-4 h-4" />
         </span>
         <div>
@@ -2547,7 +2673,7 @@ function BudgetAdvisor({
                     disabled={applied || applying}
                     aria-label={applied ? `Saran ${r.cat.name} sudah dipakai` : `Pakai saran ${r.cat.name}`}
                     className={`h-9 min-w-[64px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-                      applied ? "text-emerald-600 bg-emerald-100" : "bg-[#11b981] text-white hover:bg-[#0f9f73]"
+                      applied ? "text-emerald-600 bg-emerald-100" : "bg-brand text-on-brand hover:brightness-95"
                     } disabled:cursor-default`}
                   >
                     {applied ? "✓ Dipakai" : "Pakai"}
@@ -2577,7 +2703,7 @@ function BudgetAdvisor({
             <button
               onClick={applyAll}
               disabled={applying || pending.length === 0}
-              className="flex-1 h-11 rounded-xl bg-[#11b981] text-white text-sm font-semibold hover:bg-[#0f9f73] disabled:opacity-50"
+              className="flex-1 h-11 rounded-xl bg-brand text-on-brand text-sm font-semibold hover:brightness-95 disabled:opacity-50"
             >
               {applying ? "Menyimpan…" : pending.length ? `Pakai semua (${pending.length})` : "Semua saran dipakai"}
             </button>
@@ -2709,7 +2835,7 @@ function Budgets({
                     id={`limit-${c.id}`}
                     type="number"
                     inputMode="numeric"
-                    className="w-full rounded-xl border border-slate-200 bg-surface pl-10 pr-3 py-2.5 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-[#11b981]/40"
+                    className="w-full rounded-xl border border-slate-200 bg-surface pl-10 pr-3 py-2.5 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/40"
                     key={limit} // refresh when a suggestion is applied
                     defaultValue={limit || ""}
                     onBlur={(e) => {
@@ -2859,11 +2985,11 @@ function Settings({
                   updateCutoffDay(cutoffDay);
                 }}
                 disabled={savingSettings}
-                className="px-6 py-3 bg-[#11b981] text-white rounded-xl hover:bg-[#0f9f73] active:bg-[#0d8a65] min-h-[48px] font-medium transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="px-6 py-3 bg-brand text-on-brand rounded-xl hover:brightness-95 active:brightness-90 min-h-[48px] font-medium transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {savingSettings ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     Menyimpan...
                   </>
                 ) : (
@@ -2923,11 +3049,11 @@ function Settings({
           <button
             onClick={addCategory}
             disabled={addingCategory}
-            className="w-full rounded-xl bg-[#11b981] text-white py-3 hover:opacity-90 active:opacity-80 min-h-[48px] font-medium transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="w-full rounded-xl bg-brand text-on-brand py-3 hover:opacity-90 active:opacity-80 min-h-[48px] font-medium transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {addingCategory ? (
               <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 Menambah...
               </>
             ) : (
@@ -3131,7 +3257,7 @@ function DataManagement({
       <div className="grid grid-cols-2 gap-3">
         <button
           onClick={exportToCSV}
-          className="px-4 py-3 bg-[#11b981] text-white rounded-xl hover:opacity-90 active:opacity-80 min-h-[48px] font-medium transition-colors shadow-lg"
+          className="px-4 py-3 bg-brand text-on-brand rounded-xl hover:opacity-90 active:opacity-80 min-h-[48px] font-medium transition-colors shadow-lg"
         >
           📤 Export CSV
         </button>
@@ -3275,7 +3401,7 @@ function ChangePasswordForm() {
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-surface p-4 sm:p-6">
+    <div className="glass rounded-3xl p-4 sm:p-6">
       {children}
     </div>
   );

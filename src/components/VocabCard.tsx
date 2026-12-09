@@ -175,7 +175,7 @@ export function VocabCard({ topics = [] }: { topics?: string[] }) {
   }
 
   return (
-    <section aria-labelledby="vocab-title" className="rounded-2xl border border-indigo-100 dark:border-slate-200 bg-gradient-to-br from-blue-50 to-indigo-50">
+    <section aria-labelledby="vocab-title" className="glass rounded-3xl bg-indigo-50/50">
       {/* Compact summary row; tap to expand */}
       <button
         onClick={() => setOpen(!open)}
@@ -276,7 +276,7 @@ export function VocabCard({ topics = [] }: { topics?: string[] }) {
                   <span>{due.length} kartu tersisa hari ini</span>
                   <span>Kotak {current.box}/{MASTERED_BOX}</span>
                 </div>
-                <div className="rounded-2xl bg-surface p-4 min-h-[9rem]">
+                <div className="rounded-2xl bg-surface/70 p-4 min-h-[9rem]">
                   <WordHead c={current} />
                   {revealed ? (
                     <div className="mt-3">
@@ -291,7 +291,7 @@ export function VocabCard({ topics = [] }: { topics?: string[] }) {
                     <button onClick={() => respond(false)} className="h-12 rounded-xl border border-red-200 text-red-600 font-semibold hover:bg-red-50">
                       Lupa
                     </button>
-                    <button onClick={() => respond(true)} className="h-12 rounded-xl bg-[#11b981] text-white font-semibold hover:bg-[#0f9f73]">
+                    <button onClick={() => respond(true)} className="h-12 rounded-xl bg-brand text-on-brand font-semibold hover:brightness-95">
                       Ingat
                     </button>
                   </div>

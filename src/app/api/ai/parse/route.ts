@@ -24,8 +24,13 @@ export async function POST(req: NextRequest) {
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' }); // YYYY-MM-DD
 
     const prompt = `Kamu parser transaksi keuangan. Hari ini ${today}.
-Ubah input user menjadi daftar transaksi (items).
-Aturan:
+Tentukan dulu intent input user:
+- "transaksi": user mencatat pengeluaran/pemasukan (mis. "nasi 20k", "gajian 8jt", atau foto struk).
+- "pertanyaan": user BERTANYA tentang data keuangannya, laporan, riwayat, anggaran, atau diet (mis. "berapa pengeluaran saya hari ini?", "kapan terakhir beli nasi?", "kategori apa paling boros bulan ini?").
+- "perintah": user MINTA MENGUBAH pengaturan: anggaran kategori, tambah kategori, tanggal cut-off, atau pola diet (mis. "atur anggaran makanan 1 juta", "ubah cut-off ke tanggal 25").
+Foto struk selalu "transaksi". Jika intent bukan "transaksi", items = [].
+Jika intent "transaksi", ubah input menjadi daftar transaksi (items).
+Aturan transaksi:
 - Satu teks bisa berisi beberapa transaksi ("nasi 20k, kopi 15k" = 2 item). Satu barang/aktivitas = satu item.
 - Jika ada foto struk/nota: buat SATU item dengan TOTAL yang dibayar, title = nama toko/jenis belanja, description = ringkasan barang, date = tanggal di struk (jika terbaca). Isi details dengan setiap baris barang di struk: name (nama barang, rapikan singkatan), qty (jumlah, default 1), price (harga ASLI per satuan sebelum diskon). Jika barang itu kena diskon/potongan/promo/hemat (biasanya baris di bawahnya, mis. "DISC", "POT", "HEMAT", "PROMO", angka minus, atau harga dicoret), isi discount = total potongan rupiah untuk baris barang itu (angka positif); jika tidak ada diskon, discount = 0. Jangan masukkan baris diskon, TOTAL, TUNAI, KEMBALI, PPN sebagai barang terpisah. Amount transaksi tetap TOTAL yang dibayar.
 - Untuk input teks biasa, details = [].
@@ -45,6 +50,7 @@ Teks: ${JSON.stringify(text)}`;
       {
         type: 'OBJECT',
         properties: {
+          intent: { type: 'STRING', enum: ['transaksi', 'pertanyaan', 'perintah'] },
           items: {
             type: 'ARRAY',
             items: {
@@ -78,7 +84,7 @@ Teks: ${JSON.stringify(text)}`;
             },
           },
         },
-        required: ['items'],
+        required: ['intent', 'items'],
       },
       image ? 30000 : 15000,
     );
@@ -107,9 +113,11 @@ Teks: ${JSON.stringify(text)}`;
         details: cleanDetails(o.details),
       }))
       .filter((o: any) => o.amount > 0);
+    // Questions/commands are answered by /api/ai/ask (it loads the user's data); photos are always transactions
+    if (!image && (out.intent === 'pertanyaan' || out.intent === 'perintah')) return NextResponse.json({ intent: out.intent, items: [] });
     if (items.length === 0) return NextResponse.json({ message: 'Tidak ada transaksi terbaca' }, { status: 422 });
 
-    return NextResponse.json({ items });
+    return NextResponse.json({ intent: 'transaksi', items });
   } catch (e: any) {
     return NextResponse.json({ message: e.message }, { status: e instanceof AiError ? e.status : 500 });
   }

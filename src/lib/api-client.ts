@@ -1,3 +1,8 @@
+export type AiAction =
+  | { type: 'set_budget'; categoryId: string; name?: string; amount: number; label: string } // name: category created by a prior action
+  | { type: 'add_category'; name: string; icon: string; typeScope: 'expense' | 'income' | 'both'; label: string }
+  | { type: 'set_cutoff'; day: number; label: string }
+  | { type: 'set_diet'; protocol: string; eatStart: string; label: string };
 export type Notif = { id: string; title: string; body: string; url: string; read: boolean; createdAt: string };
 export type Fast = { id: string; start: string; end: string; targetHours: string };
 
@@ -151,6 +156,7 @@ class ApiClient {
 
   // AI
   async parseAi(data: { text?: string; image?: string; mimeType?: string }): Promise<{
+    intent?: 'transaksi' | 'pertanyaan' | 'perintah';
     items: {
       amount: number; type: 'expense' | 'income'; categoryId: string;
       title: string; description: string; date: string;
@@ -185,6 +191,11 @@ class ApiClient {
   // User Settings
   async getUserSettings() {
     return this.request('/user-settings');
+  }
+
+  // Ask about your own data / give a command ("berapa pengeluaran hari ini?", "atur anggaran makanan 1 juta")
+  async askAi(text: string, tz: string): Promise<{ answer: string; actions: AiAction[] }> {
+    return this.request('/ai/ask', { method: 'POST', body: JSON.stringify({ text, tz }) });
   }
 
   // In-app notification inbox
