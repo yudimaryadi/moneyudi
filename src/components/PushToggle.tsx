@@ -96,7 +96,7 @@ export function PushToggle() {
             disabled={busy}
             aria-pressed={state === 'on'}
             className={`flex-shrink-0 h-9 px-3 rounded-lg text-sm font-semibold disabled:opacity-50 ${
-              state === 'on' ? 'border border-slate-200 text-slate-600' : 'bg-[#11b981] text-white'
+              state === 'on' ? 'border border-slate-200 text-slate-600' : 'bg-brand text-on-brand'
             }`}
           >
             {busy ? '…' : state === 'on' ? 'Matikan' : 'Aktifkan'}

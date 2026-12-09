@@ -54,7 +54,7 @@ export function NotifInbox({
   return (
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-labelledby="inbox-title">
       <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
-      <div className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:inset-x-auto sm:right-4 sm:top-16 sm:w-96 max-h-[80vh] flex flex-col bg-surface rounded-t-3xl sm:rounded-2xl shadow-xl pb-[env(safe-area-inset-bottom)]">
+      <div className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:inset-x-auto sm:right-4 sm:top-16 sm:w-96 max-h-[80vh] flex flex-col glass-strong rounded-t-[2rem] sm:rounded-3xl pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-slate-100">
           <h2 id="inbox-title" className="font-semibold text-slate-800">
             Notifikasi

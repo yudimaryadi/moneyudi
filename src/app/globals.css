@@ -5,35 +5,245 @@
 /* Theme tokens (RGB triplets). Dark uses muted tonal shades, not a plain inversion. */
 :root {
   color-scheme: light;
-  --app: 246 248 251; --surface: 255 255 255;
-  --n-50: 248 250 252; --n-100: 241 245 249; --n-200: 226 232 240; --n-300: 203 213 225;
-  --n-400: 148 163 184; --n-500: 100 116 139; --n-600: 71 85 105; --n-700: 51 65 85;
-  --n-800: 30 41 59; --n-900: 15 23 42; --n-950: 2 6 23;
-  --red-50: 254 242 242; --red-100: 254 226 226; --red-200: 254 202 202; --red-300: 252 165 165;
-  --red-500: 239 68 68; --red-600: 220 38 38; --red-700: 185 28 28; --red-800: 153 27 27;
-  --green-50: 240 253 244; --green-100: 220 252 231; --green-200: 187 247 208;
-  --green-600: 22 163 74; --green-700: 21 128 61; --green-800: 22 101 52;
-  --emerald-50: 236 253 245; --emerald-100: 209 250 229; --emerald-200: 167 243 208;
-  --emerald-500: 16 185 129; --emerald-600: 5 150 105; --emerald-700: 4 120 87; --emerald-800: 6 95 70;
-  --blue-50: 239 246 255; --blue-100: 219 234 254; --blue-200: 191 219 254;
-  --blue-500: 59 130 246; --blue-600: 37 99 235; --blue-700: 29 78 216; --blue-800: 30 64 175;
-  --indigo-50: 238 242 255; --indigo-100: 224 231 255; --indigo-600: 79 70 229; --indigo-900: 49 46 129;
+  /* Apple iOS system palette (light). Small text uses Apple's accessible (high-contrast) variants. */
+  --app: 242 242 247;    /* systemGroupedBackground #F2F2F7 */
+  --surface: 255 255 255;
+  --brand: 99 99 102;    /* muted accent (systemGray #636366) for rings/outlines */
+  --on-brand: 28 28 30;  /* label colour on glass buttons */
+  --btn-glass: 244 246 252;  /* clear glass with a faint cool tint */
+  /* systemGray scale: 6 #F2F2F7 · 5 #E5E5EA · 4 #D1D1D6 · 3 #C7C7CC · 2 #AEAEB2 · gray #8E8E93 */
+  --n-50: 242 242 247; --n-100: 229 229 234; --n-200: 209 209 214; --n-300: 199 199 204;
+  --n-400: 142 142 147; --n-500: 110 110 115; --n-600: 72 72 74; --n-700: 58 58 60;
+  --n-800: 44 44 46; --n-900: 28 28 30; --n-950: 0 0 0;
+  /* systemRed #FF3B30 (text: #D70015) */
+  --red-50: 255 240 239; --red-100: 255 224 222; --red-200: 255 196 192; --red-300: 255 153 147; --red-400: 255 105 97;
+  --red-500: 255 59 48; --red-600: 215 0 21; --red-700: 179 0 18; --red-800: 140 0 14;
+  /* systemGreen #34C759 (text: #248A3D) */
+  --green-50: 235 250 239; --green-100: 214 245 222; --green-200: 174 234 190;
+  --green-600: 36 138 61; --green-700: 29 112 49; --green-800: 22 87 38;
+  /* "emerald" = UI accent scale → monochrome greys (brand is black/white). Real "money in" green stays on --green-*. */
+  --emerald-50: 242 242 247; --emerald-100: 229 229 234; --emerald-200: 209 209 214;
+  --emerald-500: 99 99 102; --emerald-600: 72 72 74; --emerald-700: 58 58 60; --emerald-800: 44 44 46;
+  /* systemBlue #007AFF */
+  --blue-50: 235 244 255; --blue-100: 214 233 255; --blue-200: 173 211 255;
+  --blue-500: 0 122 255; --blue-600: 0 100 214; --blue-700: 0 81 173; --blue-800: 0 62 133;
+  /* systemIndigo #5856D6 */
+  --indigo-50: 239 239 252; --indigo-100: 224 224 249; --indigo-600: 88 86 214; --indigo-700: 72 70 180; --indigo-900: 46 44 120;
+  /* systemOrange #FF9500 / systemYellow #FFCC00 (text: #C93400) */
+  --amber-50: 255 246 230; --amber-100: 255 236 204; --amber-300: 255 204 0; --amber-400: 255 179 64;
+  --amber-500: 255 149 0; --amber-600: 201 52 0; --amber-700: 166 43 0;
+  /* systemPurple #AF52DE */
+  --violet-100: 245 233 251; --violet-500: 175 82 222;
 }
 .dark {
   color-scheme: dark; /* native date picker, select, scrollbars */
-  --app: 11 17 32; --surface: 23 32 51;
-  --n-50: 30 41 59; --n-100: 36 48 68; --n-200: 51 65 85; --n-300: 71 85 105;
-  --n-400: 115 130 152; --n-500: 148 163 184; --n-600: 176 188 204; --n-700: 203 213 225;
-  --n-800: 226 232 240; --n-900: 241 245 249; --n-950: 248 250 252;
-  --red-50: 60 24 30; --red-100: 80 30 38; --red-200: 110 40 48; --red-300: 150 60 64;
-  --red-600: 248 113 113; --red-700: 252 165 165; --red-800: 254 202 202;
-  --green-50: 20 50 34; --green-100: 22 64 42; --green-200: 30 90 55;
-  --green-600: 74 222 128; --green-700: 134 239 172; --green-800: 187 247 208;
-  --emerald-50: 16 48 40; --emerald-100: 18 62 50; --emerald-200: 24 90 70;
-  --emerald-600: 52 211 153; --emerald-700: 110 231 183; --emerald-800: 167 243 208;
-  --blue-50: 23 37 66; --blue-100: 28 48 86; --blue-200: 37 64 115;
-  --blue-700: 147 197 253; --blue-800: 191 219 254;
-  --indigo-50: 30 32 70; --indigo-100: 49 46 110; --indigo-900: 199 210 254;
+  --app: 0 0 0;          /* iOS dark: pure black */
+  --surface: 28 28 30;   /* secondarySystemGroupedBackground #1C1C1E */
+  --brand: 174 174 178;  /* systemGray2 (dark) */
+  --on-brand: 255 255 255;
+  --btn-glass: 120 128 150;
+  --n-50: 28 28 30; --n-100: 44 44 46; --n-200: 58 58 60; --n-300: 72 72 74;
+  --n-400: 142 142 147; --n-500: 174 174 178; --n-600: 199 199 204; --n-700: 229 229 234;
+  --n-800: 242 242 247; --n-900: 250 250 252; --n-950: 255 255 255;
+  --red-50: 58 18 17; --red-100: 82 24 22; --red-200: 115 32 29; --red-300: 160 44 39; --red-400: 255 90 80;
+  --red-500: 255 69 58; --red-600: 255 105 97; --red-700: 255 150 144; --red-800: 255 196 192;
+  --green-50: 15 48 26; --green-100: 18 66 34; --green-200: 26 92 46;
+  --green-600: 48 209 88; --green-700: 120 230 146; --green-800: 180 242 196;
+  --emerald-50: 44 44 46; --emerald-100: 58 58 60; --emerald-200: 72 72 74;
+  --emerald-500: 174 174 178; --emerald-600: 209 209 214; --emerald-700: 229 229 234; --emerald-800: 242 242 247;
+  --blue-50: 10 35 70; --blue-100: 12 48 96; --blue-200: 18 68 130;
+  --blue-500: 10 132 255; --blue-600: 10 132 255; --blue-700: 100 180 255; --blue-800: 170 212 255;
+  --indigo-50: 28 28 66; --indigo-100: 40 40 92; --indigo-600: 94 92 230; --indigo-700: 125 122 255; --indigo-900: 200 200 255;
+  --amber-50: 60 38 0; --amber-100: 84 54 0; --amber-300: 255 214 10; --amber-400: 255 179 64;
+  --amber-500: 255 159 10; --amber-600: 255 179 64; --amber-700: 255 204 120;
+  --violet-100: 58 30 74; --violet-500: 191 90 242;
+}
+
+/* ===== Liquid Glass =====
+   Frosted, translucent surfaces with a specular top edge over a soft colour backdrop.
+   (True refraction/lensing needs SVG backdrop filters, which iOS Safari doesn't support.) */
+:root {
+  --glass-bg: 255 255 255;
+  --glass-a: 0.4;         /* cards: clear enough for the backdrop to show through */
+  --glass-a-strong: 0.66; /* bars, sheets: more text on them → more opaque */
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-line: rgba(255, 255, 255, 0.55);
+  --glass-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.08), 0 12px 32px -12px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --glass-depth: rgba(15, 23, 42, 0.07); /* inner shade along the bottom edge */
+  --glass-inner: rgba(255, 255, 255, 0.55);
+  --rim-hi: rgba(255, 255, 255, 0.95);
+  --rim-mid: rgba(255, 255, 255, 0.7);
+  --rim-lo: rgba(255, 255, 255, 0.25);
+  --spec: rgba(255, 255, 255, 0.55);
+  --sheen: rgba(255, 255, 255, 0.4);
+}
+.dark {
+  --glass-bg: 44 44 46;
+  --glass-a: 0.5;
+  --glass-a-strong: 0.72;
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --glass-inner: rgba(255, 255, 255, 0.08);
+  --glass-depth: rgba(0, 0, 0, 0.35);
+  --rim-hi: rgba(255, 255, 255, 0.45);
+  --rim-mid: rgba(255, 255, 255, 0.25);
+  --rim-lo: rgba(255, 255, 255, 0.06);
+  --spec: rgba(255, 255, 255, 0.12);
+  --sheen: rgba(255, 255, 255, 0.07);
+}
+
+/* Colour backdrop behind the glass (fixed layer; iOS ignores background-attachment: fixed) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 30rem at 0% 0%, rgba(52, 199, 190, 0.16), transparent 60%),
+    radial-gradient(36rem 28rem at 100% 15%, rgba(0, 122, 255, 0.17), transparent 60%),
+    radial-gradient(40rem 32rem at 80% 100%, rgba(175, 82, 222, 0.16), transparent 60%),
+    radial-gradient(30rem 24rem at 10% 85%, rgba(255, 149, 0, 0.13), transparent 60%),
+    rgb(var(--app));
+}
+.dark body::before {
+  background:
+    radial-gradient(40rem 30rem at 0% 0%, rgba(142, 142, 147, 0.12), transparent 60%),
+    radial-gradient(36rem 28rem at 100% 15%, rgba(10, 132, 255, 0.13), transparent 60%),
+    radial-gradient(40rem 32rem at 80% 100%, rgba(191, 90, 242, 0.13), transparent 60%),
+    rgb(var(--app));
+}
+
+@layer components {
+  /* In a layer so utilities still win: tints (bg-emerald-50/50) and positioning (sticky/fixed/absolute). */
+  .glass,
+  .glass-strong,
+  .glass-bar,
+  .bg-brand {
+    position: relative;
+    isolation: isolate; /* keeps the ::before/::after glass layers behind the content */
+  }
+  .glass,
+  .glass-strong,
+  .glass-bar {
+    background-color: rgb(var(--glass-bg) / var(--glass-a));
+    /* clearer than frosted: lighter blur, a touch brighter, richer colour through the glass */
+    -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.04);
+    backdrop-filter: blur(14px) saturate(190%) brightness(1.04);
+    border: 1px solid transparent; /* the visible edge is the gradient rim below */
+    box-shadow:
+      inset 0 1px 1px var(--glass-edge),            /* top lip */
+      inset 0 -8px 16px -10px var(--glass-inner),   /* light pooling at the bottom of the bubble */
+      inset 0 -1.5px 1px var(--glass-depth),         /* glass thickness: shade under the bottom lip */
+      inset 1.5px 1.5px 3px var(--rim-hi),           /* bright top-left bevel */
+      inset 0 0 0 0.5px var(--glass-line),
+      var(--glass-shadow);
+  }
+  .glass-strong,
+  .glass-bar {
+    background-color: rgb(var(--glass-bg) / var(--glass-a-strong));
+    -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.04);
+    backdrop-filter: blur(20px) saturate(190%) brightness(1.04);
+  }
+  .glass-bar {
+    border-width: 0 0 1px 0;
+    border-color: var(--glass-line);
+    box-shadow: inset 0 -1px 0 var(--glass-line);
+  }
+
+  /* Rim light: a gradient stroke, bright top-left → faint middle → glint bottom-right (thick, curved glass) */
+  .glass::before,
+  .glass-strong::before,
+  .bg-brand::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    background: linear-gradient(
+      140deg,
+      var(--rim-hi) 0%,
+      var(--rim-lo) 30%,
+      transparent 55%,
+      var(--rim-lo) 80%,
+      var(--rim-mid) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: -1;
+  }
+  /* Specular: a soft light that follows the finger/cursor (--mx/--my set in PWAProvider) + a fixed top sheen */
+  .glass::after,
+  .glass-strong::after,
+  .bg-brand::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    background:
+      radial-gradient(14rem 10rem at var(--mx, 22%) var(--my, -10%), var(--spec), transparent 65%),
+      linear-gradient(180deg, var(--sheen) 0%, transparent 38%);
+    transition: background-position 0.2s ease;
+  }
+}
+
+/* Primary buttons: liquid-glass pills (unlayered so the fill beats the bg-brand utility).
+   Denser than cards, lifted with a shadow, and a little "jelly" when pressed. */
+.bg-brand {
+  background-color: rgb(var(--btn-glass) / 0.66);
+  -webkit-backdrop-filter: blur(12px) saturate(200%) brightness(1.06);
+  backdrop-filter: blur(12px) saturate(200%) brightness(1.06);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 1px var(--glass-edge),
+    inset 0 -6px 12px -8px var(--glass-inner),
+    inset 0 -1.5px 1px var(--glass-depth),
+    inset 1.5px 1.5px 3px var(--rim-hi),
+    0 0 0 0.5px rgba(15, 23, 42, 0.1),
+    0 8px 22px -10px rgba(15, 23, 42, 0.35);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+.bg-brand:active:not(:disabled) {
+  transform: scale(0.95);
+  transition-duration: 0.12s;
+}
+.dark .bg-brand {
+  background-color: rgb(var(--btn-glass) / 0.3);
+  box-shadow:
+    inset 0 1px 1px var(--glass-edge),
+    inset 0 -6px 12px -8px var(--glass-inner),
+    inset 0 -1.5px 1px var(--glass-depth),
+    inset 1.5px 1.5px 3px var(--rim-hi),
+    0 8px 22px -10px rgba(0, 0, 0, 0.7);
+}
+/* Tab bar buttons and glass cards get the same soft press */
+nav.fixed button,
+nav.fixed label {
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+nav.fixed button:active,
+nav.fixed label:active {
+  transform: scale(0.92);
+  transition-duration: 0.12s;
+}
+
+/* No blur support, or the user asked for less transparency → solid surfaces */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-strong, .glass-bar { background-color: rgb(var(--surface)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass-strong, .glass-bar, .bg-brand {
+    background-color: rgb(var(--surface));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body::before { background: rgb(var(--app)); }
+  .glass::after, .glass-strong::after, .bg-brand::after { display: none; }
 }
 
 @layer base {
@@ -108,7 +318,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #11b981;
+  outline: 2px solid rgb(var(--brand));
   outline-offset: 2px;
 }
 
@@ -199,3 +409,12 @@ textarea:focus-visible {
 /* Skeleton overlay only becomes visible if a tab takes >150ms to render (no flash on fast switches) */
 @keyframes fade-in-delayed { from { opacity: 0; } to { opacity: 1; } }
 .fade-in-delayed { animation: fade-in-delayed 0.2s ease 0.15s both; }
+
+/* Tab switch: new page eases in (backwards fill → no transform left behind, so fixed sheets stay fixed) */
+@keyframes tab-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+.tab-enter { animation: tab-enter 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-enter { animation: none; }
+}
