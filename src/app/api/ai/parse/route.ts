@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 Tentukan dulu intent input user:
 - "transaksi": user mencatat pengeluaran/pemasukan (mis. "nasi 20k", "gajian 8jt", atau foto struk).
 - "pertanyaan": user BERTANYA tentang data keuangannya, laporan, riwayat, anggaran, atau diet (mis. "berapa pengeluaran saya hari ini?", "kapan terakhir beli nasi?", "kategori apa paling boros bulan ini?").
-- "perintah": user MINTA MENGUBAH pengaturan: anggaran kategori, tambah kategori, tanggal cut-off, atau pola diet (mis. "atur anggaran makanan 1 juta", "ubah cut-off ke tanggal 25").
+- "perintah": user MINTA MENGUBAH pengaturan: anggaran kategori, tambah kategori, tanggal cut-off, pola diet, atau MENCATAT puasa yang sudah dilakukan (mis. "atur anggaran makanan 1 juta", "ubah cut-off ke tanggal 25", "kemarin saya puasa dan berhasil").
 Foto struk selalu "transaksi". Jika intent bukan "transaksi", items = [].
 Jika intent "transaksi", ubah input menjadi daftar transaksi (items).
 Aturan transaksi:

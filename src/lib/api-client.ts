@@ -2,7 +2,8 @@ export type AiAction =
   | { type: 'set_budget'; categoryId: string; name?: string; amount: number; label: string } // name: category created by a prior action
   | { type: 'add_category'; name: string; icon: string; typeScope: 'expense' | 'income' | 'both'; label: string }
   | { type: 'set_cutoff'; day: number; label: string }
-  | { type: 'set_diet'; protocol: string; eatStart: string; label: string };
+  | { type: 'set_diet'; protocol: string; eatStart: string; label: string }
+  | { type: 'log_fast'; start: string; end: string; targetHours: number; label: string };
 export type Notif = { id: string; title: string; body: string; url: string; read: boolean; createdAt: string };
 export type Fast = { id: string; start: string; end: string; targetHours: string };
 
@@ -181,7 +182,7 @@ class ApiClient {
     return this.request('/ai/food', { method: 'POST', body: JSON.stringify(data) });
   }
 
-  async vocabAi(data: { avoid: string[]; topics: string[] }): Promise<{
+  async vocabAi(data: { avoid: string[] }): Promise<{
     word: string; partOfSpeech: string; phonetic: string; meaningId: string; meaningEn: string;
     examples: { en: string; id: string }[]; tip: string;
   }> {
@@ -221,7 +222,7 @@ class ApiClient {
     return this.request('/fasts');
   }
 
-  async startFast(data: { targetHours: number; start?: string }): Promise<Fast> {
+  async startFast(data: { targetHours: number; start?: string; end?: string }): Promise<Fast> {
     return this.request('/fasts', { method: 'POST', body: JSON.stringify(data) });
   }
 

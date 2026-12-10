@@ -118,6 +118,15 @@ export function localParts(now: Date, tz: string) {
   return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) }
 }
 
+/** Wall-clock "YYYY-MM-DD" + "HH:MM" in `tz` → the real instant. */
+export function zonedToUtc(ymd: string, hhmm: string, tz: string) {
+  const guess = new Date(`${ymd}T${hhmm}:00Z`)
+  const p = localParts(guess, tz)
+  const [h, m] = hhmm.split(':').map(Number)
+  const drift = (Date.parse(`${p.date}T00:00:00Z`) - Date.parse(`${ymd}T00:00:00Z`)) / 60000 + p.minutes - (h * 60 + m)
+  return new Date(guess.getTime() - drift * 60000)
+}
+
 const shiftDate = (ymd: string, days: number) => {
   const d = new Date(`${ymd}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)

@@ -30,6 +30,20 @@ export async function POST(req: NextRequest) {
     if (![14, 16, 18, 20, 23].includes(targetHours)) return NextResponse.json({ message: 'Target jam tidak valid' }, { status: 400 });
 
     await ensureSheet(SHEETS.FASTS);
+    // Logging a fast that already happened (e.g. "kemarin saya puasa 16 jam")
+    if (body.end) {
+      const end = new Date(body.end);
+      const s = new Date(body.start);
+      const hours = (end.getTime() - s.getTime()) / HOUR;
+      if (!body.start || isNaN(s.getTime()) || isNaN(end.getTime()) || end.getTime() > now + 5 * 60_000 || s.getTime() < now - 8 * 24 * HOUR || !(hours >= 1 && hours <= 48))
+        return NextResponse.json({ message: 'Jam puasa tidak valid (maks. 7 hari lalu, 1–48 jam)' }, { status: 400 });
+      const mine = (await getRows(SHEETS.FASTS)).filter((r) => r.userId === userId);
+      const overlap = mine.some((r) => new Date(r.start).getTime() < end.getTime() && (r.end ? new Date(r.end).getTime() : now) > s.getTime());
+      if (overlap) return NextResponse.json({ message: 'Sudah ada catatan puasa di jam itu' }, { status: 409 });
+      const done = { id: generateId(), userId, start: s.toISOString(), end: end.toISOString(), targetHours: String(targetHours), createdAt: new Date().toISOString() };
+      await appendRow(SHEETS.FASTS, done);
+      return NextResponse.json(done, { status: 201 });
+    }
     // Only one active fast at a time (also guards double taps / two devices)
     const active = (await getRows(SHEETS.FASTS)).find((r) => r.userId === userId && !r.end);
     if (active) return NextResponse.json(active);

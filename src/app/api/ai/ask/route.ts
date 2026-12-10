@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRows, SHEETS, ensureSheet } from '@/lib/sheets';
 import { verifyToken } from '@/lib/auth';
 import { generateJson, AiError } from '@/lib/gemini';
-import { localParts, PROTOCOLS } from '@/lib/fasting';
+import { localParts, PROTOCOLS, zonedToUtc } from '@/lib/fasting';
 
 // Ask the AI about your own money ("berapa pengeluaran saya hari ini?", "kapan terakhir beli nasi?")
 // or tell it to change a setting ("atur anggaran makanan 1 juta"). Totals are computed HERE and given
@@ -47,7 +47,7 @@ const tidy = (v: any) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
-const ACTIONS = ['set_budget', 'add_category', 'set_cutoff', 'set_diet'] as const;
+const ACTIONS = ['set_budget', 'add_category', 'set_cutoff', 'set_diet', 'log_fast'] as const;
 // A transaction row with its amount and local date/time in the user's time zone
 type Tx = { type: string; categoryId: string; note: string; details: string; amt: number; day: string; hhmm: string };
 
@@ -160,7 +160,8 @@ Aturan:
 - Untuk pertanyaan riwayat spesifik (mis. "kapan terakhir beli nasi"), cari di TRANSAKSI (format: tanggal jam|±nominal|kategori|catatan | barang). Sebut tanggal dan nominalnya.
 - Jika data tidak ada, bilang jujur. Jangan mengarang angka atau transaksi.
 - Jika user minta mengubah pengaturan, isi "actions" (maks 3). Di "answer" JANGAN bilang sudah diubah/berhasil: katakan apa yang AKAN diubah dan minta user menekan tombol "Terapkan" di bawah. Untuk add_category pilih emoji yang cocok (mis. 🍽️ makanan, ⛽ bensin, 💊 kesehatan). Tipe action:
-  set_budget {categoryId, amount} · add_category {name, icon (1 emoji), typeScope expense/income/both} · set_cutoff {day 1-31} · set_diet {protocol salah satu ${Object.keys(PROTOCOLS).join('/')}, eatStart "HH:MM"}
+  set_budget {categoryId, amount} · add_category {name, icon (1 emoji), typeScope expense/income/both} · set_cutoff {day 1-31} · set_diet {protocol salah satu ${Object.keys(PROTOCOLS).join('/')}, eatStart "HH:MM"} · log_fast {date "YYYY-MM-DD" = tanggal puasa SELESAI/buka, endTime "HH:MM" jam buka (kosongkan kalau tidak disebut), hours lama puasa dalam jam (kosongkan kalau user cuma bilang berhasil/sesuai target)}
+  log_fast untuk mencatat puasa yang SUDAH terjadi (mis. "kemarin saya puasa dan berhasil", "tadi pagi puasa 18 jam"). Hitung tanggal dari RINGKASAN (hari ini/kemarin). Kalau user bilang gagal/batal tanpa jam, tanya berapa jam dan actions = [].
   SELALU cek daftar KATEGORI dulu (abaikan huruf besar/kecil): kalau kategorinya SUDAH ada, pakai categoryId-nya dan JANGAN usulkan add_category atau bilang "kategori baru".
   categoryId WAJIB dari daftar KATEGORI. Kalau kategori yang diminta belum ada: usulkan add_category DULU, lalu set_budget dengan "name" kategori baru itu (categoryId dikosongkan).
 - Jika bukan permintaan mengubah pengaturan, actions = [].
@@ -194,6 +195,9 @@ PERTANYAAN USER: ${JSON.stringify(question)}`,
                 day: { type: 'NUMBER' },
                 protocol: { type: 'STRING' },
                 eatStart: { type: 'STRING' },
+                date: { type: 'STRING' },
+                endTime: { type: 'STRING' },
+                hours: { type: 'NUMBER' },
               },
               required: ['type'],
             },
@@ -236,6 +240,26 @@ PERTANYAAN USER: ${JSON.stringify(question)}`,
           if (!PROTOCOLS[a.protocol]) return null;
           const eatStart = /^([01]\d|2[0-3]):[0-5]\d$/.test(a.eatStart) ? a.eatStart : settings.fastEatStart || '12:00';
           return { type: a.type, protocol: a.protocol, eatStart, label: `Atur diet ${PROTOCOLS[a.protocol].label}, makan mulai ${eatStart}` };
+        }
+        if (a.type === 'log_fast') {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date || '')) return null;
+          const target = PROTOCOLS[settings.fastProtocol]?.fast;
+          const hours = Number(a.hours) > 0 ? Math.round(Number(a.hours) * 2) / 2 : target || 16;
+          if (!(hours >= 1 && hours <= 48)) return null;
+          const endTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(a.endTime) ? a.endTime : settings.fastEatStart || '12:00';
+          let end = zonedToUtc(a.date, endTime, tz);
+          if (end.getTime() > now.getTime()) end = now; // "tadi" → can't end in the future
+          const start = new Date(end.getTime() - hours * 3600_000);
+          if (start.getTime() < now.getTime() - 7 * 24 * 3600_000) return null;
+          const targetHours = target || ([14, 16, 18, 20, 23].includes(hours) ? hours : 16);
+          const fmt = (d: Date) => new Intl.DateTimeFormat('id-ID', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d);
+          return {
+            type: a.type,
+            start: start.toISOString(),
+            end: end.toISOString(),
+            targetHours,
+            label: `Catat puasa ${hours} jam (${fmt(start)} → ${fmt(end)})${hours >= targetHours ? ' ✓ berhasil' : ''}`,
+          };
         }
         return null;
       })

@@ -111,7 +111,7 @@ function Meaning({ c }: { c: Vocab }) {
 }
 
 // ======================= COMPONENT =======================
-export function VocabCard({ topics = [] }: { topics?: string[] }) {
+export function VocabCard() {
   const [store, setStore] = useState<Store | null>(null)
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<'today' | 'review'>('today')
@@ -133,7 +133,7 @@ export function VocabCard({ topics = [] }: { topics?: string[] }) {
     setError('')
     try {
       const cur = load()
-      const v = await apiClient.vocabAi({ avoid: cur.deck.map((c) => c.word), topics })
+      const v = await apiClient.vocabAi({ avoid: cur.deck.map((c) => c.word) })
       update((s) => {
         const deck = s.deck.some((c) => c.word === v.word)
           ? s.deck
