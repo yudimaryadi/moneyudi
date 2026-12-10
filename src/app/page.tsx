@@ -695,6 +695,10 @@ function App() {
           return false;
         }
         await saveFastSettings({ fastProtocol: a.protocol, fastEatStart: a.eatStart });
+      } else if (a.type === "log_fast") {
+        const f = await apiClient.startFast({ targetHours: a.targetHours, start: a.start, end: a.end });
+        setFasts((prev) => [f, ...prev].sort((x, y) => y.start.localeCompare(x.start)));
+        showToast("Puasa tercatat", "success");
       }
       return true;
     } catch (error: any) {
@@ -1138,7 +1142,7 @@ function Home({
           } transaksi`}
         />
       </div>
-      <VocabCard topics={categories.map((c) => c.name)} />
+      <VocabCard />
       <Card>
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-medium">Transaksi Terakhir (Hari Ini)</h3>
